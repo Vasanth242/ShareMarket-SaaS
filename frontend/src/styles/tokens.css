@@ -1,0 +1,125 @@
+/* Design tokens. Light is the default theme; `.dark` on <html> overrides.
+   Every colour here is semantic so both themes keep identical meaning.
+   Opacity modifiers are intentionally never used with these variables —
+   Tailwind cannot apply alpha to a plain var(), so `-soft` tokens exist instead. */
+
+:root {
+  /* Surfaces */
+  --bg: oklch(0.972 0.005 265);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.961 0.007 265);
+  --surface-3: oklch(0.936 0.010 265);
+  --surface-tint: oklch(0.975 0.014 275);
+  --overlay: oklch(0.22 0.015 265);
+
+  /* Lines */
+  --border: oklch(0.905 0.005 250);
+  --border-strong: oklch(0.845 0.008 250);
+
+  /* Text */
+  --text: oklch(0.23 0.015 250);
+  --text-muted: oklch(0.48 0.012 250);
+  --text-subtle: oklch(0.60 0.010 250);
+  --text-inverse: oklch(0.99 0 0);
+
+  /* Brand */
+  --accent: oklch(0.52 0.19 275);
+  --accent-strong: oklch(0.45 0.20 275);
+  --accent-soft: oklch(0.955 0.028 275);
+  --accent-contrast: oklch(0.99 0 0);
+
+  /* Primary action + active navigation pill (near-black in light, near-white in dark) */
+  --action: oklch(0.235 0.012 265);
+  --action-hover: oklch(0.16 0.012 265);
+  --action-text: oklch(0.99 0 0);
+
+  /* Semantic status */
+  --profit: oklch(0.47 0.13 152);
+  --profit-soft: oklch(0.955 0.035 152);
+  --loss: oklch(0.51 0.18 25);
+  --loss-soft: oklch(0.955 0.030 25);
+  --warn: oklch(0.52 0.12 78);
+  --warn-soft: oklch(0.965 0.045 82);
+  --info: oklch(0.48 0.12 252);
+  --info-soft: oklch(0.955 0.025 252);
+  --neutral: oklch(0.52 0.010 250);
+  --neutral-soft: oklch(0.955 0.004 250);
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px oklch(0.25 0.02 250 / 0.05);
+  --shadow-sm: 0 1px 3px oklch(0.25 0.02 250 / 0.07), 0 1px 2px oklch(0.25 0.02 250 / 0.04);
+  --shadow-md: 0 4px 12px oklch(0.25 0.02 250 / 0.08), 0 1px 3px oklch(0.25 0.02 250 / 0.05);
+  --shadow-lg: 0 12px 32px oklch(0.25 0.02 250 / 0.12), 0 4px 8px oklch(0.25 0.02 250 / 0.06);
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
+
+  /* Layout */
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 68px;
+  --header-h: 60px;
+  --content-max: 1440px;
+
+  /* Type */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg: oklch(0.168 0.012 252);
+  --surface: oklch(0.208 0.014 265);
+  --surface-2: oklch(0.248 0.016 265);
+  --surface-3: oklch(0.288 0.018 265);
+  --surface-tint: oklch(0.238 0.026 275);
+  --overlay: oklch(0.09 0.010 265);
+
+  --border: oklch(0.312 0.018 252);
+  --border-strong: oklch(0.405 0.020 252);
+
+  --text: oklch(0.945 0.008 252);
+  --text-muted: oklch(0.735 0.015 252);
+  --text-subtle: oklch(0.625 0.015 252);
+  --text-inverse: oklch(0.17 0.012 252);
+
+  --accent: oklch(0.74 0.16 275);
+  --accent-strong: oklch(0.80 0.15 275);
+  --accent-soft: oklch(0.305 0.062 275);
+  --accent-contrast: oklch(0.17 0.02 270);
+
+  --action: oklch(0.955 0.006 265);
+  --action-hover: oklch(0.99 0 0);
+  --action-text: oklch(0.18 0.012 265);
+
+  --profit: oklch(0.79 0.15 152);
+  --profit-soft: oklch(0.285 0.048 152);
+  --loss: oklch(0.71 0.17 25);
+  --loss-soft: oklch(0.305 0.058 25);
+  --warn: oklch(0.83 0.13 80);
+  --warn-soft: oklch(0.315 0.048 80);
+  --info: oklch(0.79 0.10 252);
+  --info-soft: oklch(0.295 0.042 252);
+  --neutral: oklch(0.70 0.010 252);
+  --neutral-soft: oklch(0.262 0.012 252);
+
+  --shadow-xs: 0 1px 2px oklch(0.05 0 0 / 0.30);
+  --shadow-sm: 0 1px 3px oklch(0.05 0 0 / 0.38), 0 1px 2px oklch(0.05 0 0 / 0.24);
+  --shadow-md: 0 4px 14px oklch(0.05 0 0 / 0.42), 0 1px 3px oklch(0.05 0 0 / 0.28);
+  --shadow-lg: 0 14px 38px oklch(0.05 0 0 / 0.50), 0 4px 10px oklch(0.05 0 0 / 0.32);
+
+  color-scheme: dark;
+}

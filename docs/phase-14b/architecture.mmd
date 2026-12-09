@@ -1,0 +1,65 @@
+%% Phase 14B target architecture (read-only integration first).
+%% LIVE execution stays in the existing standalone ST service.
+flowchart TB
+    subgraph User["Operator"]
+        B["Browser (React SPA)"]
+    end
+
+    subgraph Edge["Edge"]
+        NG["Nginx + TLS"]
+    end
+
+    subgraph App["ShareMarket (Django + DRF)"]
+        API["REST API (read-only in 14E)"]
+        AUTH["Auth + RBAC + entitlements"]
+        REG["Strategy registry / plugins"]
+        INTG["Integration ingest service"]
+        REC["Reconciliation engine"]
+        LEDG["Execution ledger (append-only)"]
+        RISK["Risk / protection evaluation"]
+        JOBS["Celery workers + Redis (future)"]
+    end
+
+    subgraph DB["PostgreSQL (future)"]
+        P1[("integration snapshots / heartbeats")]
+        P2[("live positions / orders / fills")]
+        P3[("execution ledger")]
+        P4[("reconciliation + risk")]
+        P5[("audit / notifications")]
+    end
+
+    subgraph Host["Existing ST host (authoritative LIVE)"]
+        ST["st-trader.service\n(scanner + order_manager)"]
+        SESS["st-market-session.timer/service"]
+        STATE[("ST runtime state files\npositions, daily lock, duplicate guard,\nclosed trades, ip_state")]
+        TOK[("tokens/access_token.json\n(read by ST only)")]
+    end
+
+    subgraph Adapter["Integration adapter (separate process)"]
+        COL["Read-only collector\nno imports, no broker calls"]
+        SPOOL[("snapshot spool\natomic + hashed")]
+    end
+
+    B --> NG --> API
+    API --> AUTH --> REG
+    API --> INTG
+    API --> REC
+    API --> RISK
+    INTG --> LEDG
+    INTG --> P1
+    REC --> P2
+    REC --> P4
+    LEDG --> P3
+    API --> P5
+    JOBS -. future .-> REC
+
+    COL -- "read-only file access" --> STATE
+    COL -- "never reads" -.-> TOK
+    COL --> SPOOL
+    SPOOL -- "mTLS/HMAC pull or push" --> INTG
+
+    ST --> STATE
+    SESS --> ST
+    ST -- "KiteConnect (existing)" --> BROKER[("Zerodha broker")]
+    API -. "NO broker access in 14B" .-x BROKER
+    INTG -. "NO commands" .-x ST

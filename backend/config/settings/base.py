@@ -1,0 +1,223 @@
+"""Base settings shared by all environments."""
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+
+from apps.core.env import (
+    get_bool,
+    get_int,
+    get_list,
+    get_str,
+    load_dotenv,
+)
+from apps.core.logging_config import build_logging
+
+# backend/
+BASE_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(BASE_DIR / ".env")
+
+# --- Core -------------------------------------------------------------------
+SECRET_KEY = get_str("DJANGO_SECRET_KEY", "insecure-development-key-change-me")
+DEBUG = get_bool("DJANGO_DEBUG", False)
+ALLOWED_HOSTS = get_list("DJANGO_ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
+
+# --- Portable paths ---------------------------------------------------------
+DATA_DIR = Path(get_str("DATA_DIR", str(BASE_DIR / "data"))).expanduser().resolve()
+LOG_DIR = Path(get_str("LOG_DIR", str(BASE_DIR / "logs"))).expanduser().resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+# --- Applications -----------------------------------------------------------
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # Third-party
+    "rest_framework",
+    "corsheaders",
+    "rest_framework_simplejwt.token_blacklist",
+    # Platform apps
+    "apps.core",
+    "apps.jobs",
+    "apps.strategy_runtime",
+    "apps.accounts",
+    "apps.permissions",
+    "apps.catalog",
+    "apps.subscriptions",
+    "apps.plugins",
+    "apps.brokers",
+    "apps.audit",
+    "apps.notifications",
+    "apps.marketdata",
+    "apps.risk",
+    "apps.instances",
+    "apps.execution",
+    "apps.strategy_st",
+    "apps.strategy_index",
+    "apps.portfolio",
+    "apps.integration",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.middleware.RequestIDMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# --- Database ---------------------------------------------------------------
+# SQLite (WAL enabled on connect in apps.core.apps). Portable, migration-friendly.
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": str(DATA_DIR / "db.sqlite3"),
+        "OPTIONS": {"timeout": 20},
+    }
+}
+
+# --- Auth (Django built-ins; full auth/RBAC arrives in Phase 3) -------------
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# --- i18n / tz --------------------------------------------------------------
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = get_str("DJANGO_TIME_ZONE", "Asia/Kolkata")
+USE_I18N = True
+USE_TZ = True
+
+# --- Static files -----------------------------------------------------------
+STATIC_URL = "static/"
+STATIC_ROOT = DATA_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- DRF --------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication"
+    ],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"]
+    + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
+    "DEFAULT_VERSION": "v1",
+    "ALLOWED_VERSIONS": ["v1"],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 50,
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "120/min",
+        "user": "3000/hour",
+        "login": "10/min",
+        "register": "20/hour",
+    },
+}
+
+# --- Authentication / JWT ---------------------------------------------------
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=get_int("ACCESS_TOKEN_MINUTES", 15)),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=get_int("REFRESH_TOKEN_DAYS", 7)),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": SECRET_KEY,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+}
+
+REFRESH_COOKIE_NAME = get_str("REFRESH_COOKIE_NAME", "cc_refresh")
+REFRESH_COOKIE_PATH = "/api/v1/auth/"
+# Secure cookies are enabled in production only (see production settings).
+REFRESH_COOKIE_SECURE = get_bool("REFRESH_COOKIE_SECURE", False)
+REGISTRATION_ENABLED = get_bool("REGISTRATION_ENABLED", True)
+
+# --- External ST integration (Phase 14D; read-only) --------------------------
+# Directory published by the standalone adapter. Never the ST source directory.
+ST_INTEGRATION_SPOOL_DIR = get_str("ST_INTEGRATION_SPOOL_DIR", "/var/lib/st-integration")
+
+# --- Broker credential encryption (Phase 6) ---------------------------------
+# Fernet key; must be supplied via environment/secret manager in real use.
+BROKER_ENCRYPTION_KEY = get_str("BROKER_ENCRYPTION_KEY", "")
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "trading-platform-cache",
+    }
+}
+
+# --- Background processing --------------------------------------------------
+# "null" (default): deferred. "inline": synchronous (tests/dev only).
+BACKGROUND_TASK_BACKEND = get_str("BACKGROUND_TASK_BACKEND", "null")
+
+# --- CORS -------------------------------------------------------------------
+CORS_ALLOWED_ORIGINS = get_list(
+    "CORS_ALLOWED_ORIGINS",
+    ["http://localhost:5173", "http://localhost:5174"],
+)
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "authorization",
+    "content-type",
+    "origin",
+    "user-agent",
+    "x-csrftoken",
+    "x-requested-with",
+    "x-request-id",
+]
+
+# --- Security (baseline; production overrides) ------------------------------
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+# The SPA reads the CSRF cookie value to send it as X-CSRFToken on refresh/logout.
+CSRF_COOKIE_HTTPONLY = False
+
+# --- Logging ----------------------------------------------------------------
+LOG_JSON = get_bool("LOG_JSON", not DEBUG)
+LOGGING = build_logging(LOG_DIR, DEBUG, LOG_JSON)

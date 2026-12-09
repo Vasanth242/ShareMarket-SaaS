@@ -1,0 +1,13 @@
+# Backend runtime dependencies (pinned).
+#
+# Runtime decision (see docs/architecture/architecture_decisions/ADR-0013-python-django-runtime.md):
+#   - Django 5.2.19 is an LTS release.
+#   - Verified to import and run under Python 3.15.2 (the only interpreter on the dev machine),
+#     although Python 3.15 is beyond Django 5.2's *officially supported* range (3.10-3.13).
+#   - CI tests the officially supported interpreters (3.12, 3.13) as well.
+Django==5.2.19
+djangorestframework==3.18.3
+django-cors-headers==4.9.0
+djangorestframework-simplejwt==5.5.1
+jsonschema==4.23.0
+cryptography==50.0.2
