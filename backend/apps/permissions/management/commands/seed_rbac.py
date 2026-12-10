@@ -23,6 +23,9 @@ PERMISSIONS = [
     ("subscriptions.manage", "Manage subscriptions"),
     ("admin.plans.manage", "Manage subscription plans"),
     ("admin.subscriptions.manage", "Manage user subscriptions"),
+    ("integration.view", "View integration and external-service status"),
+    ("integration.manage", "Request and approve external-service commands"),
+    ("live.authorize", "Grant or revoke LIVE execution authorization"),
 ]
 
 ROLES: dict[str, dict] = {
@@ -46,6 +49,8 @@ ROLES: dict[str, dict] = {
             "subscriptions.manage",
             "admin.plans.manage",
             "admin.subscriptions.manage",
+            "integration.view",
+            "integration.manage",
         ],
     },
     "user": {
@@ -60,6 +65,7 @@ ROLES: dict[str, dict] = {
             "trades.view",
             "brokers.manage",
             "subscriptions.manage",
+            "integration.view",
         ],
     },
 }

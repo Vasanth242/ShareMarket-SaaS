@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.integration.adapter_bridge import SnapshotLoadError, ingest_latest
+from apps.integration.alerts import notify_ingest_failure
 from apps.integration.models import IntegrationEndpoint
 from apps.integration.services import SnapshotValidationError
 
@@ -36,5 +37,6 @@ class Command(BaseCommand):
         try:
             result = ingest_latest(endpoint, spool)
         except (SnapshotLoadError, SnapshotValidationError) as exc:
+            notify_ingest_failure(endpoint, exc)
             raise CommandError(str(exc)) from exc
         self.stdout.write(json.dumps(result, indent=2, sort_keys=True))

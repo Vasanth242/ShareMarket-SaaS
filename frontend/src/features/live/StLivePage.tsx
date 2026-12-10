@@ -12,10 +12,15 @@ import {
   PageHeader,
   Panel,
   StatusChip,
+  Table,
+  Td,
+  Th,
 } from "../../components/ui";
 import { useAsync } from "../../hooks/useAsync";
 import { listInstances } from "../../services/instances";
 import { getLiveness, getReadiness } from "../../services/health";
+import { getStOperationalDatabase } from "../../services/stOperational";
+import { formatDateTime } from "../../lib/format";
 
 /**
  * ST Daily Touch — LIVE.
@@ -30,6 +35,7 @@ export function StLivePage() {
   const instances = useAsync(useCallback(() => listInstances(), []));
   const readiness = useAsync(useCallback(() => getReadiness(), []));
   const liveness = useAsync(useCallback(() => getLiveness(), []));
+  const operationalDb = useAsync(useCallback(() => getStOperationalDatabase(200), []));
 
   const stInstances = (instances.data ?? []).filter((item) => item.plugin_id === "st-daily-touch");
   const backendOk =
@@ -124,6 +130,131 @@ export function StLivePage() {
             hint="Requires broker-verified stop-loss evidence"
           />
         </div>
+      </div>
+
+      <div className="mt-4">
+        <Panel
+          title="Operational database"
+          subtitle="ST Daily Touch — operational database (read-only snapshot)"
+          flush
+          actions={
+            <>
+              <Badge tone="neutral" dot={false}>
+                Read-only
+              </Badge>
+              {operationalDb.data?.snapshot && (
+                <StatusChip status={operationalDb.data.snapshot.freshness} />
+              )}
+            </>
+          }
+        >
+          {operationalDb.loading ? (
+            <div className="p-5">
+              <LoadingRows rows={3} />
+            </div>
+          ) : operationalDb.error ? (
+            <div className="p-5">
+              <ErrorState error={operationalDb.error} onRetry={operationalDb.reload} />
+            </div>
+          ) : !operationalDb.data?.available ? (
+            <div className="p-5">
+              <EmptyState
+                title="No operational snapshot available"
+                hint={
+                  operationalDb.data?.reason ??
+                  "Capture a read-only snapshot on the ST host to populate this panel."
+                }
+              />
+              <p className="mt-3 text-xs text-subtle">
+                The original ST database is never opened by this application. Only a
+                ShareMarket-owned snapshot is read.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4 p-5">
+              <Banner tone="warn" title="Not a trade ledger">
+                This database contains daily entry-lock reservations only. It does not contain
+                orders, positions, fills, prices or P&amp;L, and none of these rows are
+                broker-confirmed.
+              </Banner>
+
+              <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl bg-surface2 p-3">
+                  <dt className="text-[11px] text-muted">Last snapshot</dt>
+                  <dd className="mt-0.5 text-text">
+                    {formatDateTime(operationalDb.data.snapshot?.captured_at)}
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-surface2 p-3">
+                  <dt className="text-[11px] text-muted">Freshness</dt>
+                  <dd className="mt-0.5">
+                    <StatusChip status={operationalDb.data.snapshot?.freshness ?? "UNKNOWN"} />
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-surface2 p-3">
+                  <dt className="text-[11px] text-muted">Rows in snapshot</dt>
+                  <dd className="num mt-0.5 text-text">
+                    {operationalDb.data.schema?.row_count ?? "—"}
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-surface2 p-3">
+                  <dt className="text-[11px] text-muted">Latest trading date</dt>
+                  <dd className="mt-0.5 text-text">
+                    {operationalDb.data.schema?.latest_trading_date ?? "—"}
+                  </dd>
+                </div>
+              </dl>
+
+              {operationalDb.data.rows.length === 0 ? (
+                <EmptyState
+                  title="No entry-lock records in this snapshot"
+                  hint="The table exists but currently has no rows."
+                />
+              ) : (
+                <Table caption="ST daily entry-lock records">
+                  <thead>
+                    <tr>
+                      <Th>Trading date</Th>
+                      <Th>Symbol</Th>
+                      <Th>Side</Th>
+                      <Th align="right">Qty</Th>
+                      <Th>Status</Th>
+                      <Th>Recorded at</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {operationalDb.data.rows.map((row) => (
+                      <tr key={`${row.trading_date}-${row.symbol}`}>
+                        <Td className="num text-xs">{row.trading_date}</Td>
+                        <Td className="num text-xs">{row.symbol}</Td>
+                        <Td className={row.side === "LONG" ? "text-profit" : "text-loss"}>
+                          {row.side}
+                        </Td>
+                        <Td align="right" className="num">{row.quantity}</Td>
+                        <Td>
+                          <StatusChip
+                            status={row.status === "FILLED" ? "OK" : row.status}
+                            label={row.status}
+                          />
+                        </Td>
+                        <Td className="text-xs text-muted">{formatDateTime(row.created_at)}</Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+
+              <p className="text-xs text-subtle">
+                Source file present on this host:{" "}
+                <span className="text-text">
+                  {operationalDb.data.source.exists ? "yes" : "no"}
+                </span>
+                . Orders and positions require the adapter snapshot or broker verification; they
+                are not derived from this database.
+              </p>
+            </div>
+          )}
+        </Panel>
       </div>
 
       <div className="mt-4">

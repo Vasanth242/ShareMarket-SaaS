@@ -150,6 +150,7 @@ REST_FRAMEWORK = {
         "user": "3000/hour",
         "login": "10/min",
         "register": "20/hour",
+        "integration_commands": "30/min",
     },
 }
 
@@ -176,6 +177,18 @@ REGISTRATION_ENABLED = get_bool("REGISTRATION_ENABLED", True)
 # --- External ST integration (Phase 14D; read-only) --------------------------
 # Directory published by the standalone adapter. Never the ST source directory.
 ST_INTEGRATION_SPOOL_DIR = get_str("ST_INTEGRATION_SPOOL_DIR", "/var/lib/st-integration")
+
+# --- ST Daily Touch operational database (read-only snapshot only) -----------
+# The original file is owned and written by ST. ShareMarket never opens it for
+# reads at request time: a host-side command copies it via SQLite's backup API
+# into ST_LOCK_SNAPSHOT_DIR, and the API reads only that snapshot.
+ST_LOCK_DB_PATH = get_str(
+    "ST_LOCK_DB_PATH",
+    "/home/trader/STdailytouchzerodha/daily_entry_lock.sqlite3",
+)
+ST_LOCK_SNAPSHOT_DIR = get_str(
+    "ST_LOCK_SNAPSHOT_DIR", str(DATA_DIR / "st_lock_snapshots")
+)
 
 # --- Broker credential encryption (Phase 6) ---------------------------------
 # Fernet key; must be supplied via environment/secret manager in real use.

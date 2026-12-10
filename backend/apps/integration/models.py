@@ -11,6 +11,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class IntegrationEndpoint(models.Model):
@@ -479,3 +480,438 @@ class ServiceHealth(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover
         return f"ServiceHealth<{self.service}:{self.state}>"
+
+
+# ---------------------------------------------------------------------------
+# Phase 14E — control plane foundations
+#
+# These models describe ownership, declared execution mode, LIVE authorization
+# and external-service lifecycle. They never store broker secrets and never
+# execute anything. Execution remains in the external ST process.
+# ---------------------------------------------------------------------------
+
+
+class TradingAccount(models.Model):
+    """A trading identity owned by a ShareMarket user.
+
+    Stores only a safe external reference. Credentials and broker tokens are
+    explicitly out of scope and must never be added here.
+    """
+
+    class Environment(models.TextChoices):
+        PAPER = "PAPER", "Paper"
+        LIVE = "LIVE", "Live"
+
+    class Broker(models.TextChoices):
+        ZERODHA = "ZERODHA", "Zerodha"
+        SIMULATED = "SIMULATED", "Simulated"
+        OTHER = "OTHER", "Other"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="trading_accounts",
+    )
+    name = models.CharField(max_length=150)
+    external_ref = models.CharField(
+        max_length=100,
+        help_text="Safe external identifier (e.g. broker client code). Never a secret.",
+    )
+    broker = models.CharField(
+        max_length=16, choices=Broker.choices, default=Broker.ZERODHA
+    )
+    environment = models.CharField(
+        max_length=10, choices=Environment.choices, default=Environment.PAPER
+    )
+    is_active = models.BooleanField(default=True)
+    strategies = models.ManyToManyField(
+        "catalog.Strategy", related_name="trading_accounts", blank=True
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "external_ref"], name="uniq_user_trading_account_ref"
+            )
+        ]
+        indexes = [models.Index(fields=["user", "is_active"])]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"TradingAccount<{self.user_id}:{self.external_ref}>"
+
+
+class StrategyExecutionMode(models.Model):
+    """Declared execution mode policy for a strategy.
+
+    This is a registry-level declaration, not a per-request override. A strategy
+    that does not support LIVE can never be placed in LIVE mode.
+    """
+
+    class Mode(models.TextChoices):
+        PAPER = "PAPER", "Paper"
+        LIVE = "LIVE", "Live"
+
+    class Location(models.TextChoices):
+        INTERNAL = "INTERNAL", "Internal (ShareMarket)"
+        EXTERNAL = "EXTERNAL", "External service"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    strategy = models.OneToOneField(
+        "catalog.Strategy",
+        on_delete=models.CASCADE,
+        related_name="execution_mode_policy",
+    )
+    mode = models.CharField(max_length=10, choices=Mode.choices, default=Mode.PAPER)
+    supports_live = models.BooleanField(default=False)
+    execution_location = models.CharField(
+        max_length=10, choices=Location.choices, default=Location.INTERNAL
+    )
+    reason = models.CharField(max_length=255, blank=True, default="")
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="execution_mode_changes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["strategy__name"]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"ExecutionMode<{self.strategy_id}:{self.mode}>"
+
+
+class LiveAuthorization(models.Model):
+    """Explicit, expiring authorization for LIVE execution.
+
+    Default is NOT authorized: absence of a row, or a PENDING/REVOKED/EXPIRED row,
+    means the user may not act on LIVE. Existing external services are not
+    implicitly authorized by this model.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        ACTIVE = "ACTIVE", "Active"
+        REVOKED = "REVOKED", "Revoked"
+        EXPIRED = "EXPIRED", "Expired"
+        DENIED = "DENIED", "Denied"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="live_authorizations",
+    )
+    strategy = models.ForeignKey(
+        "catalog.Strategy", on_delete=models.PROTECT, related_name="live_authorizations"
+    )
+    trading_account = models.ForeignKey(
+        TradingAccount, on_delete=models.PROTECT, related_name="live_authorizations"
+    )
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING
+    )
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="granted_live_authorizations",
+    )
+    granted_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="revoked_live_authorizations",
+    )
+    reason = models.CharField(max_length=255, blank=True, default="")
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "strategy", "trading_account"],
+                condition=models.Q(status="ACTIVE"),
+                name="uniq_active_live_authorization",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["user", "strategy", "status"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    def effective_status(self, at=None) -> str:
+        from django.utils import timezone
+
+        now = at or timezone.now()
+        if self.status == self.Status.ACTIVE:
+            if self.expires_at is None or now >= self.expires_at:
+                return self.Status.EXPIRED
+        return self.status
+
+    def is_usable(self, at=None) -> bool:
+        return self.effective_status(at) == self.Status.ACTIVE
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"LiveAuthorization<{self.user_id}:{self.strategy_id}:{self.status}>"
+
+
+class ExternalService(models.Model):
+    """A registered external process (for example the ST trading service)."""
+
+    class ReportedState(models.TextChoices):
+        UNKNOWN = "UNKNOWN", "Unknown"
+        RUNNING = "RUNNING", "Running"
+        STOPPED = "STOPPED", "Stopped"
+        DEGRADED = "DEGRADED", "Degraded"
+        DISCONNECTED = "DISCONNECTED", "Disconnected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="external_services",
+    )
+    name = models.CharField(max_length=150)
+    strategy = models.ForeignKey(
+        "catalog.Strategy", on_delete=models.PROTECT, related_name="external_services"
+    )
+    trading_account = models.ForeignKey(
+        TradingAccount,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="external_services",
+    )
+    execution_mode = models.CharField(
+        max_length=10, choices=StrategyExecutionMode.Mode.choices, default="LIVE"
+    )
+    host_ref = models.CharField(
+        max_length=100, blank=True, default="",
+        help_text="Safe host label. Never a filesystem path or credential.",
+    )
+    heartbeat_interval_seconds = models.PositiveIntegerField(default=30)
+    adapter_version = models.CharField(max_length=32, blank=True, default="")
+    is_enabled = models.BooleanField(default=True)
+    reported_state = models.CharField(
+        max_length=16, choices=ReportedState.choices, default=ReportedState.UNKNOWN
+    )
+    endpoint = models.ForeignKey(
+        IntegrationEndpoint,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="services",
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "name"], name="uniq_owner_external_service_name"
+            )
+        ]
+        indexes = [models.Index(fields=["owner", "is_enabled"])]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"ExternalService<{self.owner_id}:{self.name}>"
+
+
+class ServiceHeartbeat(models.Model):
+    """Control-plane heartbeat from an external service.
+
+    Distinct from `IntegrationHeartbeat`, which records snapshot ingest. A missing
+    heartbeat means UNKNOWN, never STOPPED.
+    """
+
+    class Health(models.TextChoices):
+        OK = "OK", "OK"
+        DEGRADED = "DEGRADED", "Degraded"
+        STALE = "STALE", "Stale"
+        STOPPED = "STOPPED", "Stopped"
+        UNKNOWN = "UNKNOWN", "Unknown"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    service = models.ForeignKey(
+        ExternalService, on_delete=models.CASCADE, related_name="heartbeats"
+    )
+    sequence = models.BigIntegerField()
+    captured_at = models.DateTimeField()
+    received_at = models.DateTimeField(auto_now_add=True)
+    health = models.CharField(max_length=10, choices=Health.choices, default=Health.OK)
+    adapter_version = models.CharField(max_length=32, blank=True, default="")
+    diagnostics = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-sequence"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["service", "sequence"], name="uniq_service_heartbeat_sequence"
+            )
+        ]
+        indexes = [models.Index(fields=["service", "-captured_at"])]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"ServiceHeartbeat<{self.service_id}:{self.sequence}>"
+
+
+class ServiceLifecycleEvent(models.Model):
+    """Append-only lifecycle/audit trail for an external service."""
+
+    class EventType(models.TextChoices):
+        REGISTERED = "REGISTERED", "Registered"
+        HEARTBEAT = "HEARTBEAT", "Heartbeat received"
+        STARTED = "STARTED", "Started"
+        STOPPED = "STOPPED", "Stopped"
+        DEGRADED = "DEGRADED", "Degraded"
+        DISCONNECTED = "DISCONNECTED", "Disconnected"
+        HEARTBEAT_STALE = "HEARTBEAT_STALE", "Heartbeat stale"
+        RECOVERED = "RECOVERED", "Recovered"
+        HEALTH_CHECK = "HEALTH_CHECK", "Health check"
+        COMMAND_REQUESTED = "COMMAND_REQUESTED", "Command requested"
+        COMMAND_APPROVED = "COMMAND_APPROVED", "Command approved"
+        COMMAND_REJECTED = "COMMAND_REJECTED", "Command rejected"
+        COMMAND_CANCELLED = "COMMAND_CANCELLED", "Command cancelled"
+        COMMAND_FAILED = "COMMAND_FAILED", "Command failed"
+
+    class Result(models.TextChoices):
+        SUCCESS = "SUCCESS", "Success"
+        FAILED = "FAILED", "Failed"
+        INFO = "INFO", "Info"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    service = models.ForeignKey(
+        ExternalService, on_delete=models.CASCADE, related_name="lifecycle_events"
+    )
+    event_type = models.CharField(max_length=32, choices=EventType.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="service_lifecycle_events",
+    )
+    occurred_at = models.DateTimeField(default=timezone.now)
+    result = models.CharField(
+        max_length=10, choices=Result.choices, default=Result.INFO
+    )
+    correlation_id = models.CharField(max_length=64, blank=True, default="")
+    error_summary = models.CharField(max_length=255, blank=True, default="")
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-occurred_at"]
+        indexes = [
+            models.Index(fields=["service", "-occurred_at"]),
+            models.Index(fields=["event_type", "-occurred_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"ServiceLifecycleEvent<{self.event_type}>"
+
+
+class ServiceCommand(models.Model):
+    """A request to perform an allowlisted operation on an external service.
+
+    Creating a row never performs the operation. Dispatch is disabled in this
+    phase; approval only records intent.
+    """
+
+    class Action(models.TextChoices):
+        START = "START", "Start"
+        STOP = "STOP", "Stop"
+        RESTART = "RESTART", "Restart"
+        HEALTH_CHECK = "HEALTH_CHECK", "Health check"
+
+    class State(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+        DISPATCHED = "DISPATCHED", "Dispatched"
+        ACKNOWLEDGED = "ACKNOWLEDGED", "Acknowledged"
+        RUNNING = "RUNNING", "Running"
+        SUCCEEDED = "SUCCEEDED", "Succeeded"
+        FAILED = "FAILED", "Failed"
+        EXPIRED = "EXPIRED", "Expired"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    service = models.ForeignKey(
+        ExternalService, on_delete=models.CASCADE, related_name="commands"
+    )
+    action = models.CharField(max_length=20, choices=Action.choices)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="service_commands",
+    )
+    requested_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    state = models.CharField(max_length=16, choices=State.choices, default=State.PENDING)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_service_commands",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    rejected_reason = models.CharField(max_length=255, blank=True, default="")
+    reason = models.CharField(max_length=255, blank=True, default="")
+    live_authorization = models.ForeignKey(
+        LiveAuthorization,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="commands",
+    )
+    correlation_id = models.CharField(max_length=64, unique=True)
+    idempotency_key = models.CharField(max_length=64, blank=True, default="")
+    result = models.JSONField(default=dict, blank=True)
+    error_summary = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["service", "action", "idempotency_key"],
+                condition=~models.Q(idempotency_key=""),
+                name="uniq_service_command_idempotency",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["service", "-requested_at"]),
+            models.Index(fields=["state", "expires_at"]),
+            models.Index(fields=["requested_by", "-requested_at"]),
+        ]
+
+    def is_expired(self, at=None) -> bool:
+        from django.utils import timezone
+
+        now = at or timezone.now()
+        return now >= self.expires_at
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"ServiceCommand<{self.action}:{self.state}>"
+

@@ -24,6 +24,9 @@ PERMISSION_CODES = [
     "subscriptions.manage",
     "admin.plans.manage",
     "admin.subscriptions.manage",
+    "integration.view",
+    "integration.manage",
+    "live.authorize",
 ]
 
 ROLE_MATRIX = {
@@ -38,6 +41,8 @@ ROLE_MATRIX = {
         "subscriptions.manage",
         "admin.plans.manage",
         "admin.subscriptions.manage",
+        "integration.view",
+        "integration.manage",
     ],
     "user": [
         "strategies.view",
@@ -47,6 +52,7 @@ ROLE_MATRIX = {
         "trades.view",
         "brokers.manage",
         "subscriptions.manage",
+        "integration.view",
     ],
 }
 

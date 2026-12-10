@@ -8,6 +8,7 @@ from django.test import TestCase
 
 from apps.accounts.models import UserProfile
 from apps.accounts.tests.base import seed_rbac
+from apps.permissions.management.commands.seed_rbac import PERMISSIONS as SEEDED_PERMISSIONS
 from apps.permissions.models import Permission, Role
 from apps.permissions.ownership import get_owned_object_or_404, user_owns
 from apps.permissions.services import (
@@ -79,5 +80,5 @@ class SeedCommandTests(TestCase):
         call_command("seed_rbac")
         self.assertEqual(Permission.objects.count(), perm_count)
         self.assertEqual(Role.objects.count(), role_count)
-        self.assertEqual(perm_count, 13)
+        self.assertEqual(perm_count, len(SEEDED_PERMISSIONS))
         self.assertTrue(Role.objects.filter(slug="super_admin").exists())

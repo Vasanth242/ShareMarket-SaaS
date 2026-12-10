@@ -4,7 +4,8 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 
-from .models import NotificationEvent
+from .delivery import delivery_key, record_delivery
+from .models import NotificationDelivery, NotificationEvent
 
 logger = logging.getLogger("apps.notifications")
 
@@ -66,4 +67,41 @@ def notify(
             channel.send(event)
         except Exception:  # notifications must never break the operation
             logger.exception("Notification channel failed: %s", type(channel).__name__)
+    return event
+
+
+def notify_once(
+    *,
+    event_type: str,
+    dedupe_key: str,
+    title: str,
+    body: str = "",
+    severity: str = NotificationEvent.Severity.INFO,
+    user=None,
+    metadata: dict | None = None,
+    channel: str = "in_app",
+) -> NotificationEvent | None:
+    """Create a notification at most once per dedupe key.
+
+    Reuses the existing delivery ledger so a retried operation cannot emit a
+    duplicate message. A previously failed delivery is retried.
+    """
+    key = delivery_key(channel=channel, event_type=event_type, dedupe_key=dedupe_key)
+    existing = NotificationDelivery.objects.filter(dedupe_key=key).first()
+    if existing is not None and existing.status == NotificationDelivery.Status.SENT:
+        return None
+    event = notify(
+        event_type=event_type,
+        title=title,
+        body=body,
+        severity=severity,
+        user=user,
+        metadata=metadata,
+    )
+    record_delivery(
+        event,
+        channel=channel,
+        dedupe_key=dedupe_key,
+        status=NotificationDelivery.Status.SENT,
+    )
     return event

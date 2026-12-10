@@ -144,6 +144,8 @@ const STATUS_TONES: Record<string, Tone> = {
   DELAYED: "warn",
   STALE: "warn",
   INFO: "info",
+  RESERVED: "info",
+  ENTRY_UNCERTAIN: "warn",
   UNKNOWN: "neutral",
   NOT_INITIALIZED: "neutral",
   ERROR: "loss",
