@@ -1,5 +1,16 @@
 from django.urls import path
 
+from .st_monitor_views import (
+    STMonitorAnalyticsView,
+    STMonitorEventListView,
+    STMonitorExecutionListView,
+    STMonitorHealthView,
+    STMonitorIngestionHealthView,
+    STMonitorOrderListView,
+    STMonitorOverviewView,
+    STMonitorPositionListView,
+    STMonitorTradeListView,
+)
 from .views import (
     ExecutionModeChangeView,
     ExecutionModeListView,
@@ -21,6 +32,51 @@ from .views import (
 )
 
 urlpatterns = [
+    path(
+        "integration/st-monitor/overview/",
+        STMonitorOverviewView.as_view(),
+        name="st-monitor-overview",
+    ),
+    path(
+        "integration/st-monitor/events/",
+        STMonitorEventListView.as_view(),
+        name="st-monitor-events",
+    ),
+    path(
+        "integration/st-monitor/orders/",
+        STMonitorOrderListView.as_view(),
+        name="st-monitor-orders",
+    ),
+    path(
+        "integration/st-monitor/executions/",
+        STMonitorExecutionListView.as_view(),
+        name="st-monitor-executions",
+    ),
+    path(
+        "integration/st-monitor/positions/",
+        STMonitorPositionListView.as_view(),
+        name="st-monitor-positions",
+    ),
+    path(
+        "integration/st-monitor/trades/",
+        STMonitorTradeListView.as_view(),
+        name="st-monitor-trades",
+    ),
+    path(
+        "integration/st-monitor/analytics/",
+        STMonitorAnalyticsView.as_view(),
+        name="st-monitor-analytics",
+    ),
+    path(
+        "integration/st-monitor/health/",
+        STMonitorHealthView.as_view(),
+        name="st-monitor-health",
+    ),
+    path(
+        "integration/st-monitor/ingestion-health/",
+        STMonitorIngestionHealthView.as_view(),
+        name="st-monitor-ingestion-health",
+    ),
     path(
         "integration/services/",
         ExternalServiceListView.as_view(),

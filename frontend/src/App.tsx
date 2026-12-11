@@ -19,6 +19,7 @@ import { AuditAdminPage } from "./features/audit/AuditAdminPage";
 import { AdminPlansPage } from "./features/admin/AdminPlansPage";
 import { AdminSubscriptionsPage } from "./features/admin/AdminSubscriptionsPage";
 import { StLivePage } from "./features/live/StLivePage";
+import { StMonitorPage } from "./features/live/StMonitorPage";
 import { IndexPaperPage } from "./features/live/IndexPaperPage";
 import { PlannedPage } from "./features/common/PlannedPage";
 
@@ -35,6 +36,14 @@ export function App() {
           <Route path="/strategies" element={<StrategiesPage />} />
           <Route path="/instances" element={<StrategyInstancesPage />} />
           <Route path="/live/st" element={<StLivePage />} />
+          <Route
+            path="/live/st-monitor"
+            element={
+              <RequirePermission permission="integration.view">
+                <StMonitorPage />
+              </RequirePermission>
+            }
+          />
           <Route path="/live/index" element={<IndexPaperPage />} />
 
           <Route path="/trades" element={<ActiveTradesPage />} />

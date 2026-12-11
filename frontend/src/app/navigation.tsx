@@ -43,6 +43,7 @@ export const TOP_NAV: NavGroup[] = [
     label: "Live",
     icon: "◆",
     children: [
+      { to: "/live/st-monitor", label: "ST Live Monitor", tag: "LIVE", permission: "integration.view" },
       { to: "/live/st", label: "ST Daily Touch", tag: "LIVE" },
       { to: "/live/index", label: "Index Average", tag: "PAPER" },
     ],

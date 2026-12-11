@@ -190,6 +190,11 @@ ST_LOCK_SNAPSHOT_DIR = get_str(
     "ST_LOCK_SNAPSHOT_DIR", str(DATA_DIR / "st_lock_snapshots")
 )
 
+# --- ST telemetry spool (Phase 2; read-only ingestion) ---------------------
+ST_TELEMETRY_DIR = get_str(
+    "ST_TELEMETRY_DIR", "/home/trader/sharemarket-staging/data/st-telemetry"
+)
+
 # --- Broker credential encryption (Phase 6) ---------------------------------
 # Fernet key; must be supplied via environment/secret manager in real use.
 BROKER_ENCRYPTION_KEY = get_str("BROKER_ENCRYPTION_KEY", "")

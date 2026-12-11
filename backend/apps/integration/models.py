@@ -915,3 +915,193 @@ class ServiceCommand(models.Model):
     def __str__(self) -> str:  # pragma: no cover
         return f"ServiceCommand<{self.action}:{self.state}>"
 
+
+# ---------------------------------------------------------------------------
+# ST Daily Touch telemetry (read-only monitoring; Phase 2)
+# ---------------------------------------------------------------------------
+
+
+class STEvent(models.Model):
+    """Immutable event reported by the external ST application."""
+
+    class Provenance(models.TextChoices):
+        STRATEGY_REPORTED = "strategy_reported", "Strategy reported"
+        BROKER_SUBMITTED = "broker_submitted", "Broker submitted"
+        BROKER_CONFIRMED = "broker_confirmed", "Broker confirmed"
+        BROKER_UNVERIFIED = "broker_unverified", "Broker unverified"
+        HISTORICAL_STRATEGY = "historical_strategy", "Historical strategy"
+        SYSTEM = "system", "System"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event_id = models.CharField(max_length=64, unique=True)
+    event_type = models.CharField(max_length=64, db_index=True)
+    source = models.CharField(max_length=48, blank=True, default="")
+    strategy_id = models.CharField(max_length=64, blank=True, default="st-daily-touch")
+    symbol = models.CharField(max_length=100, blank=True, default="")
+    side = models.CharField(max_length=8, blank=True, default="")
+    status = models.CharField(max_length=32, blank=True, default="")
+    timestamp_utc = models.DateTimeField(db_index=True)
+    timestamp_ist = models.CharField(max_length=40, blank=True, default="")
+    trading_date = models.DateField(null=True, blank=True, db_index=True)
+    correlation_id = models.CharField(max_length=64, blank=True, default="")
+    broker_order_id = models.CharField(max_length=64, blank=True, default="")
+    position_id = models.CharField(max_length=100, blank=True, default="")
+    payload = models.JSONField(default=dict, blank=True)
+    provenance = models.CharField(
+        max_length=24, choices=Provenance.choices, default=Provenance.STRATEGY_REPORTED
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-timestamp_utc"]
+        indexes = [
+            models.Index(fields=["event_type", "-timestamp_utc"]),
+            models.Index(fields=["symbol", "-timestamp_utc"]),
+            models.Index(fields=["position_id", "-timestamp_utc"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"STEvent<{self.event_type}:{self.symbol}>"
+
+
+class STExecution(models.Model):
+    """Broker-confirmed execution extracted from a telemetry event."""
+
+    class ExecutionType(models.TextChoices):
+        ENTRY = "ENTRY", "Entry"
+        EXIT = "EXIT", "Exit"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    execution_id = models.CharField(max_length=64, unique=True)
+    event = models.ForeignKey(
+        STEvent, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="executions",
+    )
+    broker_order_id = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    position_key = models.CharField(max_length=150, blank=True, default="", db_index=True)
+    symbol = models.CharField(max_length=100)
+    side = models.CharField(max_length=8)
+    execution_type = models.CharField(max_length=8, choices=ExecutionType.choices)
+    quantity = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
+    average_price = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    executed_at = models.DateTimeField(db_index=True)
+    broker_status = models.CharField(max_length=24, blank=True, default="")
+    fees = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
+    provenance = models.CharField(max_length=24, blank=True, default="broker_confirmed")
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["executed_at"]
+        indexes = [
+            models.Index(fields=["position_key", "executed_at"]),
+            models.Index(fields=["symbol", "executed_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"STExecution<{self.execution_type}:{self.symbol}>"
+
+
+class STPositionSnapshot(models.Model):
+    """Point-in-time strategy/broker position report; fields are never merged."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    snapshot_id = models.CharField(max_length=64, unique=True)
+    event = models.ForeignKey(
+        STEvent, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="position_snapshots",
+    )
+    position_key = models.CharField(max_length=150, db_index=True)
+    symbol = models.CharField(max_length=100)
+    side = models.CharField(max_length=8, blank=True, default="")
+    strategy_quantity = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    broker_quantity = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    strategy_entry_price = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    broker_entry_price = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    current_price = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    strategy_sl = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    broker_sl_status = models.CharField(max_length=32, blank=True, default="")
+    target1 = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
+    target2 = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
+    remaining_quantity = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    executed_exit_quantity = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    unrealized_pnl = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    strategy_status = models.CharField(max_length=32, blank=True, default="")
+    broker_status = models.CharField(max_length=32, blank=True, default="")
+    protection_status = models.CharField(max_length=32, blank=True, default="UNKNOWN")
+    snapshot_at = models.DateTimeField(db_index=True)
+    provenance = models.CharField(max_length=24, blank=True, default="strategy_reported")
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-snapshot_at"]
+        indexes = [models.Index(fields=["position_key", "-snapshot_at"])]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"STPositionSnapshot<{self.symbol}:{self.snapshot_at}>"
+
+
+class STIngestionState(models.Model):
+    class Health(models.TextChoices):
+        OK = "OK", "OK"
+        DEGRADED = "DEGRADED", "Degraded"
+        STALE = "STALE", "Stale"
+        UNKNOWN = "UNKNOWN", "Unknown"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    file_name = models.CharField(max_length=255, unique=True)
+    offset = models.BigIntegerField(default=0)
+    file_size = models.BigIntegerField(default=0)
+    events_processed = models.BigIntegerField(default=0)
+    events_rejected = models.BigIntegerField(default=0)
+    events_quarantined = models.BigIntegerField(default=0)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=255, blank=True, default="")
+    health = models.CharField(max_length=12, choices=Health.choices, default=Health.UNKNOWN)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["file_name"]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"STIngestionState<{self.file_name}:{self.offset}>"
+
+
+class STQuarantinedRecord(models.Model):
+    """Original malformed line retained for diagnosis."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    file_name = models.CharField(max_length=255, db_index=True)
+    byte_offset = models.BigIntegerField()
+    line_number = models.BigIntegerField()
+    raw_line = models.TextField()
+    error = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"STQuarantine<{self.file_name}:{self.line_number}>"
+
