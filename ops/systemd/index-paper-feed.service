@@ -1,0 +1,20 @@
+# TEMPLATE ONLY — deployment path and identity are unverified.
+[Unit]
+Description=Index-avg isolated PAPER feed
+After=network.target
+
+[Service]
+Type=simple
+User=indexpaper
+Group=indexpaper
+EnvironmentFile=/etc/index-paper/feed.env
+ExecStart=/home/trader/Index-avg/.venv/bin/python -m paper_service.feed_main
+WorkingDirectory=/home/trader/Index-avg
+RuntimeDirectory=index-paper
+RuntimeDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/run/index-paper
+Restart=on-failure

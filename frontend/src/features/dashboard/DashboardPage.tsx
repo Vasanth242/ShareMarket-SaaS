@@ -599,8 +599,8 @@ export function DashboardPage() {
                     Simulated tick-driven paper strategy. Fills are synthetic and never represent a
                     broker order.
                   </p>
-                  <Link to="/live/index" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">
-                    Open PAPER view →
+                  <Link to="/live/index-monitor" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">
+                    Open PAPER monitor →
                   </Link>
                 </div>
               </Panel>

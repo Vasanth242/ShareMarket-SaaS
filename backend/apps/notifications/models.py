@@ -48,9 +48,12 @@ class NotificationDelivery(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending"
+        SENDING = "SENDING", "Sending"
         SENT = "SENT", "Sent"
         SKIPPED = "SKIPPED", "Skipped"
         FAILED = "FAILED", "Failed"
+        DELIVERY_UNCERTAIN = "DELIVERY_UNCERTAIN", "Delivery uncertain"
+        CANCELLED = "CANCELLED", "Cancelled"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event = models.ForeignKey(
@@ -59,7 +62,7 @@ class NotificationDelivery(models.Model):
     channel = models.CharField(max_length=32)
     dedupe_key = models.CharField(max_length=128, unique=True)
     status = models.CharField(
-        max_length=10, choices=Status.choices, default=Status.PENDING
+        max_length=20, choices=Status.choices, default=Status.PENDING
     )
     attempts = models.PositiveIntegerField(default=0)
     provider_message_id = models.CharField(max_length=128, blank=True, default="")
@@ -76,3 +79,88 @@ class NotificationDelivery(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover
         return f"Delivery<{self.channel}:{self.status}>"
+
+
+class NotificationOutbox(models.Model):
+    """Asynchronous, leased external-delivery queue.
+
+    This is deliberately separate from NotificationDelivery. The outbox owns
+    the send attempt; the legacy delivery ledger remains for existing callers.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SENDING = "SENDING", "Sending"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+        DELIVERY_UNCERTAIN = "DELIVERY_UNCERTAIN", "Delivery uncertain"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(
+        NotificationEvent, on_delete=models.CASCADE, related_name="outbox_rows"
+    )
+    channel = models.CharField(max_length=32, default="telegram")
+    dedupe_key = models.CharField(max_length=128, unique=True)
+    payload = models.JSONField(default=dict, blank=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    current_attempt_id = models.UUIDField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(db_index=True)
+    retryable = models.BooleanField(default=True)
+    lease_owner = models.CharField(max_length=100, blank=True, default="")
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+    request_started_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    provider_message_id = models.CharField(max_length=128, blank=True, default="")
+    last_error_code = models.CharField(max_length=64, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["next_attempt_at", "created_at"]
+        indexes = [
+            models.Index(fields=["status", "next_attempt_at"]),
+            models.Index(fields=["lease_expires_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"Outbox<{self.channel}:{self.status}>"
+
+
+class NotificationAttempt(models.Model):
+    """Immutable attempt history used for fencing and audit."""
+
+    class Status(models.TextChoices):
+        SENDING = "SENDING", "Sending"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+        DELIVERY_UNCERTAIN = "DELIVERY_UNCERTAIN", "Delivery uncertain"
+        LATE_RESPONSE_IGNORED = "LATE_RESPONSE_IGNORED", "Late response ignored"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    outbox = models.ForeignKey(
+        NotificationOutbox, on_delete=models.CASCADE, related_name="attempts_log"
+    )
+    worker = models.CharField(max_length=100)
+    status = models.CharField(
+        max_length=24, choices=Status.choices, default=Status.SENDING
+    )
+    http_status = models.PositiveIntegerField(null=True, blank=True)
+    outcome = models.CharField(max_length=64, blank=True, default="")
+    error_code = models.CharField(max_length=64, blank=True, default="")
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [
+            models.Index(fields=["outbox", "started_at"]),
+            models.Index(fields=["status", "started_at"]),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover
+        return f"NotificationAttempt<{self.id}:{self.status}>"

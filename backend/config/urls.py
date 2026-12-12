@@ -20,6 +20,7 @@ urlpatterns = [
     path("api/v1/", include("apps.notifications.urls")),
     path("api/v1/", include("apps.strategy_st.urls")),
     path("api/v1/", include("apps.strategy_index.urls")),
+    path("api/v1/", include("apps.index_paper.urls")),
     path("api/v1/", include("apps.portfolio.urls")),
     path("api/v1/", include("apps.integration.urls")),
 ]

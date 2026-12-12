@@ -1,0 +1,11 @@
+[Unit]
+Description=Run ShareMarket notification outbox frequently
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=10s
+AccuracySec=2s
+Unit=sharemarket-notification-outbox.service
+
+[Install]
+WantedBy=timers.target

@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "apps.execution",
     "apps.strategy_st",
     "apps.strategy_index",
+    "apps.index_paper",
     "apps.portfolio",
     "apps.integration",
 ]
@@ -194,6 +195,40 @@ ST_LOCK_SNAPSHOT_DIR = get_str(
 ST_TELEMETRY_DIR = get_str(
     "ST_TELEMETRY_DIR", "/home/trader/sharemarket-staging/data/st-telemetry"
 )
+INDEX_PAPER_TELEMETRY_DIR = get_str(
+    "INDEX_PAPER_TELEMETRY_DIR", "/var/lib/index-paper/telemetry"
+)
+INDEX_PAPER_NOTIFICATIONS_ENABLED = get_bool(
+    "INDEX_PAPER_NOTIFICATIONS_ENABLED", False
+)
+INDEX_PAPER_RUNNER_COMMAND = get_str("INDEX_PAPER_RUNNER_COMMAND", "")
+INDEX_PAPER_RUNNER_CWD = get_str("INDEX_PAPER_RUNNER_CWD", "")
+INDEX_AVG_SOURCE_DIR = get_str("INDEX_AVG_SOURCE_DIR", "")
+INDEX_AVG_CONFIG = get_str("INDEX_AVG_CONFIG", "config.json")
+INDEX_AVG_DB = get_str("INDEX_AVG_DB", "data/trading.db")
+INDEX_AVG_TELEMETRY = get_str(
+    "INDEX_AVG_TELEMETRY", "data/index-paper-telemetry.jsonl"
+)
+INDEX_AVG_RUNTIME_STATUS = get_str(
+    "INDEX_AVG_RUNTIME_STATUS", "data/index-avg-runtime.json"
+)
+INDEX_AVG_CONTROL_DIR = get_str("INDEX_AVG_CONTROL_DIR", "data/index-avg-control")
+INDEX_AVG_PYTHON = get_str("INDEX_AVG_PYTHON", "")
+INDEX_AVG_RUNNER_CWD = get_str("INDEX_AVG_RUNNER_CWD", "")
+INDEX_AVG_DETERMINISTIC_REPLAY = get_bool("INDEX_AVG_DETERMINISTIC_REPLAY", False)
+INDEX_AVG_SHUTDOWN_TIMEOUT = get_int("INDEX_AVG_SHUTDOWN_TIMEOUT", 10)
+INDEX_PAPER_OWNER_EMAIL = get_str("INDEX_PAPER_OWNER_EMAIL", "")
+INDEX_PAPER_FEED_SOCKET = get_str(
+    "INDEX_PAPER_FEED_SOCKET", "/run/index-paper/feed.sock"
+)
+
+# --- Notifications (external delivery; disabled by default) -----------------
+TELEGRAM_BOT_TOKEN = get_str("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = get_str("TELEGRAM_CHAT_ID", "")
+TELEGRAM_NOTIFICATIONS_ENABLED = get_bool("TELEGRAM_NOTIFICATIONS_ENABLED", False)
+TELEGRAM_CONNECT_TIMEOUT = get_int("TELEGRAM_CONNECT_TIMEOUT", 3)
+TELEGRAM_READ_TIMEOUT = get_int("TELEGRAM_READ_TIMEOUT", 7)
+TELEGRAM_TOTAL_TIMEOUT = get_int("TELEGRAM_TOTAL_TIMEOUT", 10)
 
 # --- Broker credential encryption (Phase 6) ---------------------------------
 # Fernet key; must be supplied via environment/secret manager in real use.

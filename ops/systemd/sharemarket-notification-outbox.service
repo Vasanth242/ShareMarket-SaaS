@@ -1,0 +1,11 @@
+[Unit]
+Description=ShareMarket notification outbox dispatcher
+After=network.target
+
+[Service]
+Type=oneshot
+User=sharemarket
+Group=sharemarket
+WorkingDirectory=/home/trader/sharemarket-staging/app/backend
+Environment=DJANGO_SETTINGS_MODULE=config.settings.staging
+ExecStart=/home/trader/sharemarket-staging/.venv/bin/python manage.py dispatch_notification_outbox --limit 25

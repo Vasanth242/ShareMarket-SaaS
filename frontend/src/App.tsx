@@ -21,6 +21,7 @@ import { AdminSubscriptionsPage } from "./features/admin/AdminSubscriptionsPage"
 import { StLivePage } from "./features/live/StLivePage";
 import { StMonitorPage } from "./features/live/StMonitorPage";
 import { IndexPaperPage } from "./features/live/IndexPaperPage";
+import { IndexPaperMonitorPage } from "./features/live/IndexPaperMonitorPage";
 import { PlannedPage } from "./features/common/PlannedPage";
 
 export function App() {
@@ -45,6 +46,14 @@ export function App() {
             }
           />
           <Route path="/live/index" element={<IndexPaperPage />} />
+          <Route
+            path="/live/index-monitor"
+            element={
+              <RequirePermission permission="strategies.view">
+                <IndexPaperMonitorPage />
+              </RequirePermission>
+            }
+          />
 
           <Route path="/trades" element={<ActiveTradesPage />} />
           <Route path="/paper-orders" element={<PaperOrdersPage />} />
