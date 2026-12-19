@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -17,9 +18,18 @@ from apps.index_paper.models import IndexPaperPosition, IndexPaperTrade
 from apps.permissions.services import assign_role
 
 sys.path.insert(0, str(Path(__file__).parents[4] / "Index-avg"))
-from original_plugin.telemetry import TelemetryWriter  # noqa: E402
+try:
+    from original_plugin.telemetry import TelemetryWriter  # noqa: E402
+    EXTERNAL_ORIGINAL_PLUGIN = True
+except ImportError:  # clean CI checkout does not contain the nested Index-avg repo
+    TelemetryWriter = None  # type: ignore[assignment]
+    EXTERNAL_ORIGINAL_PLUGIN = False
 
 
+@unittest.skipUnless(
+    EXTERNAL_ORIGINAL_PLUGIN,
+    "external Index-avg source is not present in this checkout",
+)
 class OriginalTelemetryIngestTests(TestCase):
     def test_position_and_trade_events_ingest(self):
         with tempfile.TemporaryDirectory() as tmp:
