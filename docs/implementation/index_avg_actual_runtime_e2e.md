@@ -1,9 +1,9 @@
 # Index-avg PAPER — Actual Runner E2E Evidence
 
-Date: 2026-12-12  
-Mode: local Windows, PAPER only  
-Original source: `D:\Projects\Index-avg` (read-only, unchanged)  
-Adapter: `Index-avg/original_plugin/`  
+Date: 2026-12-12
+Mode: local Windows, PAPER only
+Original source: `D:\Projects\Index-avg` (read-only, unchanged)
+Adapter: `Index-avg/original_plugin/`
 Feed: `original_plugin/deterministic_feed.py`, loopback TCP, no Kite credentials
 
 ## 1. Runtime process
@@ -138,8 +138,8 @@ listed as remaining evidence.
 ## 6. Test evidence
 
 ```text
-Full backend suite: 647 tests OK
-apps.index_paper: 25 tests OK
+Full backend suite: 660 tests OK
+apps.index_paper: 26 tests OK
 original_plugin: 11 tests OK
 legacy paper_service: 19 tests OK (1 Windows skip)
 frontend typecheck: exit 0
