@@ -18,10 +18,14 @@ import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { AuditAdminPage } from "./features/audit/AuditAdminPage";
 import { AdminPlansPage } from "./features/admin/AdminPlansPage";
 import { AdminSubscriptionsPage } from "./features/admin/AdminSubscriptionsPage";
+import { AdminUsersPage } from "./features/admin/AdminUsersPage";
+import { AdminRolesPage } from "./features/admin/AdminRolesPage";
 import { StLivePage } from "./features/live/StLivePage";
 import { StMonitorPage } from "./features/live/StMonitorPage";
 import { IndexPaperPage } from "./features/live/IndexPaperPage";
 import { IndexPaperMonitorPage } from "./features/live/IndexPaperMonitorPage";
+import { MarketDataPage } from "./features/live/MarketDataPage";
+import { RiskPage } from "./features/risk/RiskPage";
 import { PlannedPage } from "./features/common/PlannedPage";
 
 export function App() {
@@ -46,6 +50,7 @@ export function App() {
             }
           />
           <Route path="/live/index" element={<IndexPaperPage />} />
+          <Route path="/market" element={<MarketDataPage />} />
           <Route
             path="/live/index-monitor"
             element={
@@ -56,6 +61,7 @@ export function App() {
           />
 
           <Route path="/trades" element={<ActiveTradesPage />} />
+          <Route path="/risk" element={<RiskPage />} />
           <Route path="/paper-orders" element={<PaperOrdersPage />} />
           <Route path="/history" element={<TradeHistoryPage />} />
 
@@ -103,19 +109,17 @@ export function App() {
           <Route
             path="/admin/users"
             element={
-              <PlannedPage
-                title="User Management"
-                description="User administration is implemented in the backend API but has no page yet."
-              />
+              <RequirePermission permission="admin.users.manage">
+                <AdminUsersPage />
+              </RequirePermission>
             }
           />
           <Route
             path="/admin/roles"
             element={
-              <PlannedPage
-                title="Roles & Permissions"
-                description="Role management exists in the backend; the management screen is not built yet."
-              />
+              <RequirePermission permission="admin.roles.manage">
+                <AdminRolesPage />
+              </RequirePermission>
             }
           />
           <Route
