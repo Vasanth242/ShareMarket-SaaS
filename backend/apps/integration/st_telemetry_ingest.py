@@ -260,6 +260,67 @@ def _build_snapshot(
     )
 
 
+def _enqueue_st_notification(event: STEvent, raw: Dict[str, Any]) -> None:
+    if not getattr(settings, "ST_NOTIFICATIONS_ENABLED", False):
+        return
+    from apps.notifications.outbox import enqueue_notification
+
+    event_type = event.event_type
+    if event_type not in _ST_NOTIFICATION_EVENTS:
+        return
+    payload = raw.get("payload")
+    body = ""
+    if isinstance(payload, dict):
+        body = str(payload.get("message") or payload.get("reason") or "")
+    body = body or event.symbol or event_type
+    transaction.on_commit(
+        lambda: enqueue_notification(
+            event_type=f"st.{event_type.lower()}",
+            title=f"ST Daily Touch: {event_type.replace('_', ' ').title()}",
+            body=body[:1000],
+            severity=(
+                "ERROR" if event_type in _ST_ERROR_EVENTS
+                else "WARN" if event_type in _ST_WARN_EVENTS
+                else "INFO"
+            ),
+            dedupe_key=f"st:{event.event_id}",
+            payload={"event_id": event.event_id, "symbol": event.symbol},
+        )
+    )
+
+
+_ST_NOTIFICATION_EVENTS = frozenset(
+    {
+        "SERVICE_STARTED",
+        "SERVICE_STOPPED",
+        "ENTRY_SIGNAL",
+        "ENTRY",
+        "ENTRY_FILLED",
+        "PARTIAL",
+        "EXIT",
+        "EXIT_FILLED",
+        "POSITION_OPENED",
+        "POSITION_RESTORED",
+        "POSITION_CLOSED",
+        "CRITICAL_PROTECTION",
+        "RISK_FILTER",
+        "RECONCILIATION_MISMATCH",
+        "BROKER_DISCONNECTED",
+        "DATA_STALE",
+        "WORKER_FAILURE",
+    }
+)
+_ST_ERROR_EVENTS = frozenset(
+    {
+        "CRITICAL_PROTECTION",
+        "RECONCILIATION_MISMATCH",
+        "BROKER_DISCONNECTED",
+        "WORKER_FAILURE",
+    }
+)
+_ST_WARN_EVENTS = frozenset({"RISK_FILTER", "DATA_STALE", "PARTIAL"})
+
+
 def apply_event(event: Dict[str, Any]) -> bool:
     """Store one event and its derived rows. Returns False for a duplicate."""
     st_event = build_event(event)
@@ -286,6 +347,7 @@ def apply_event(event: Dict[str, Any]) -> bool:
                     if field.attname != "id" and field.attname != "created_at"
                 }
             )
+        _enqueue_st_notification(st_event, event)
     return True
 
 

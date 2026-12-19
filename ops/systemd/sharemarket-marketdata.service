@@ -1,0 +1,40 @@
+# TEMPLATE ONLY — no real credentials or deployment.
+[Unit]
+Description=ShareMarket read-only Kite market-data bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sharemarket-marketdata
+Group=sharemarket-marketdata
+EnvironmentFile=/etc/sharemarket/marketdata.env
+WorkingDirectory=/opt/sharemarket/app/backend
+ExecStart=/opt/sharemarket/.venv/bin/python manage.py run_marketdata_service
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ReadOnlyPaths=/etc/sharemarket/marketdata/access_token.json
+ReadWritePaths=/var/lib/sharemarket-marketdata
+MemoryMax=192M
+CPUQuota=50%
+TasksMax=64
+TimeoutStopSec=20
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

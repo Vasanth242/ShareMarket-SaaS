@@ -8,9 +8,13 @@ from django.utils import timezone
 
 from apps.integration.models import (
     ExecutionEvent,
+    ExternalOrder,
     ExternalPosition,
     IntegrationEndpoint,
     IntegrationSnapshot,
+    ReconciliationIssue,
+    ReconciliationRun,
+    RiskEvent,
 )
 from apps.integration.services import (
     SnapshotValidationError,
@@ -127,6 +131,38 @@ class IngestTests(EndpointMixin, TestCase):
         snapshot.captured_at = timezone.now() - timedelta(minutes=5)
         snapshot.save(update_fields=["captured_at"])
         self.assertEqual(freshness(snapshot), "STALE")
+
+    def test_snapshot_materializes_orders_events_and_reconciliation(self):
+        payload = snapshot_payload(sequence=7)
+        payload["orders"] = [
+            {
+                "broker_order_id": "ORD-1",
+                "symbol": "NSE:XYZ",
+                "side": "BUY",
+                "order_type": "MARKET",
+                "status": "COMPLETE",
+                "quantity": "100",
+                "filled_quantity": "100",
+                "price": "101.25",
+                "event_at": timezone.now().isoformat(),
+            }
+        ]
+        payload["events"] = [
+            {
+                "event_type": "ENTRY_FILLED",
+                "event_at": timezone.now().isoformat(),
+                "broker_order_id": "ORD-1",
+                "quantity": "100",
+                "price": "101.25",
+                "source_authority": "broker_confirmed",
+            }
+        ]
+        ingest_snapshot(self.endpoint, payload)
+        self.assertEqual(ExternalOrder.objects.count(), 1)
+        self.assertEqual(ExecutionEvent.objects.count(), 1)
+        self.assertEqual(ReconciliationRun.objects.count(), 1)
+        self.assertEqual(ReconciliationIssue.objects.count(), 1)
+        self.assertEqual(RiskEvent.objects.count(), 1)
 
 
 class LedgerTests(EndpointMixin, TestCase):

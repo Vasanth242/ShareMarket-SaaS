@@ -36,6 +36,11 @@ class Phase12TestCase(Phase8TestCase):
                 "is_available": True,
             },
         )
+        # Guard against catalogue state changed by an earlier test/module.
+        for strategy in (self.st_strategy, self.index_strategy):
+            if not strategy.is_available:
+                strategy.is_available = True
+                strategy.save(update_fields=["is_available", "updated_at"])
         plan = SubscriptionPlan.objects.create(
             slug="phase12-plan",
             name="Phase 12 Plan",

@@ -175,8 +175,8 @@ A new source-faithful adapter exists at `Index-avg/original_plugin/`; it imports
 - `index_paper/0001_initial.py`, `0002_seed_strategy.py`, `0003_runtime.py` and `0004_ownership.py` applied to the local development DB.
 - `manage.py check`: clean.
 - `makemigrations --check`: no changes detected.
-- Full backend suite with `config.settings.testing`: **647 tests OK**.
-- Focused `apps.index_paper`: **25 tests OK**.
+- Full backend suite with `config.settings.testing`: **660 tests OK**.
+- Focused `apps.index_paper`: **26 tests OK**.
 - Focused `apps.notifications`: **23 tests OK**.
 - Original plugin: **11 tests OK**.
 - Legacy paper service: **19 tests OK**, with **1 Windows-only skip**.
@@ -238,13 +238,13 @@ A new source-faithful adapter exists at `Index-avg/original_plugin/`; it imports
 
 ```text
 manage.py test --settings=config.settings.testing
-Ran 647 tests — OK
+Ran 660 tests — OK
 
 apps.notifications
 23 tests — OK
 
 apps.index_paper
-25 tests — OK
+26 tests — OK
 
 Index-avg/paper_service tests
 19 tests — OK (1 Unix-socket test skipped on Windows; 18 passed)

@@ -28,6 +28,17 @@ class RuntimeBlocked(RuntimeError):
     pass
 
 
+def _systemd_managed() -> bool:
+    return bool(getattr(settings, "INDEX_AVG_MANAGED_BY_SYSTEMD", False))
+
+
+def _block_if_systemd_managed() -> None:
+    if _systemd_managed():
+        raise RuntimeBlocked(
+            "Index-avg PAPER is systemd-managed; use the restricted PAPER control agent"
+        )
+
+
 def _state() -> IndexPaperRuntimeState:
     state, _ = IndexPaperRuntimeState.objects.get_or_create(name="index-avg-paper")
     email = str(getattr(settings, "INDEX_PAPER_OWNER_EMAIL", "") or "").strip()
@@ -186,6 +197,7 @@ def _signal_group(pid: int, sig) -> None:
 
 
 def start(*, actor=None) -> IndexPaperRuntimeState:
+    _block_if_systemd_managed()
     state = status()
     if _pid_alive(state.pid):
         raise RuntimeBlocked("Index-avg PAPER runner is already running")
@@ -239,6 +251,7 @@ def start(*, actor=None) -> IndexPaperRuntimeState:
 
 
 def stop(*, actor=None) -> IndexPaperRuntimeState:
+    _block_if_systemd_managed()
     state = status()
     pid = state.pid or _read_status_file().get("pid")
     if pid and _pid_alive(int(pid)):

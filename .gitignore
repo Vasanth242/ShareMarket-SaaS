@@ -28,6 +28,9 @@ dist/
 logs/
 data/
 *.log
+*.sqlite3-*
+*.zip
+github-ci-failures.txt
 
 # OS
 .DS_Store

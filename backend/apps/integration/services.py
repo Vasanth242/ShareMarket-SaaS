@@ -23,6 +23,9 @@ from .models import (
     IntegrationEndpoint,
     IntegrationHeartbeat,
     IntegrationSnapshot,
+    ReconciliationIssue,
+    ReconciliationRun,
+    RiskEvent,
 )
 
 SCHEMA_VERSION = "1.0"
@@ -189,6 +192,9 @@ def ingest_snapshot(endpoint: IntegrationEndpoint, payload: dict) -> dict:
     )
 
     applied = _apply_positions(endpoint, snapshot, positions)
+    _apply_orders(endpoint, snapshot, data.get("orders", []))
+    _apply_events(endpoint, snapshot, data.get("events", []))
+    _reconcile_snapshot(endpoint, snapshot, data.get("positions", []))
     endpoint.last_seen_at = timezone.now()
     endpoint.save(update_fields=["last_seen_at", "updated_at"])
 
@@ -248,6 +254,151 @@ def _apply_positions(
             position.save()
         applied += 1
     return applied
+
+
+def _apply_orders(
+    endpoint: IntegrationEndpoint, snapshot: IntegrationSnapshot, rows: list
+) -> int:
+    if not isinstance(rows, list):
+        raise SnapshotValidationError("orders must be a list.")
+    applied = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            raise SnapshotValidationError("Each order must be an object.")
+        broker_order_id = str(row.get("broker_order_id") or "").strip()
+        if not broker_order_id:
+            continue
+        symbol = str(row.get("symbol") or "").strip()
+        if not symbol:
+            raise SnapshotValidationError("Order symbol is required.")
+        position = ExternalPosition.objects.filter(
+            endpoint=endpoint, symbol=symbol
+        ).order_by("-updated_at").first()
+        ExternalOrder.objects.update_or_create(
+            endpoint=endpoint,
+            broker_order_id=broker_order_id,
+            defaults={
+                "position": position,
+                "symbol": symbol,
+                "intent_type": str(row.get("intent_type") or "")[:16],
+                "order_type": str(row.get("order_type") or "")[:10],
+                "side": str(row.get("side") or "")[:8],
+                "quantity": _decimal(row.get("quantity"), "quantity"),
+                "filled_quantity": _decimal(
+                    row.get("filled_quantity"), "filled_quantity"
+                ),
+                "price": _decimal(row.get("price"), "price"),
+                "trigger_price": _decimal(row.get("trigger_price"), "trigger_price"),
+                "status": str(row.get("status") or "")[:20],
+                "uncertain": bool(row.get("uncertain", False)),
+                "source": str(row.get("source") or "st_reported")[:16],
+                "event_at": _optional_dt(row.get("event_at"), "event_at"),
+            },
+        )
+        applied += 1
+    return applied
+
+
+def _apply_events(
+    endpoint: IntegrationEndpoint, snapshot: IntegrationSnapshot, rows: list
+) -> int:
+    if not isinstance(rows, list):
+        raise SnapshotValidationError("events must be a list.")
+    applied = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            raise SnapshotValidationError("Each event must be an object.")
+        event_type = str(row.get("event_type") or "").strip()
+        if not event_type:
+            continue
+        event_at = _optional_dt(row.get("event_at"), "event_at") or snapshot.captured_at
+        record_event(
+            event_type=event_type,
+            strategy_slug=str(row.get("strategy_slug") or "st-daily-touch")[:100],
+            event_at=event_at,
+            endpoint=endpoint,
+            mode="LIVE",
+            broker_order_id=str(row.get("broker_order_id") or "")[:64],
+            source_system="st_snapshot",
+            source_authority=(
+                row.get("source_authority")
+                if row.get("source_authority") in ExecutionEvent.Authority.values
+                else ExecutionEvent.Authority.STRATEGY_REPORTED
+            ),
+            quantity=_decimal(row.get("quantity"), "quantity"),
+            price=_decimal(row.get("price"), "price"),
+            reason=str(row.get("reason") or "")[:255],
+            metadata={**row, "snapshot_id": str(snapshot.snapshot_id)},
+            idempotency_key=(
+                str(row.get("idempotency_key"))
+                if row.get("idempotency_key")
+                else f"{endpoint.pk}:{snapshot.sequence}:{event_type}:{row.get('broker_order_id', '')}"
+            ),
+        )
+        applied += 1
+    return applied
+
+
+def _reconcile_snapshot(
+    endpoint: IntegrationEndpoint, snapshot: IntegrationSnapshot, rows: list
+) -> ReconciliationRun:
+    run = ReconciliationRun.objects.create(
+        endpoint=endpoint,
+        snapshot=snapshot,
+        trigger=ReconciliationRun.Trigger.INGEST,
+        status=ReconciliationRun.Status.OK,
+    )
+    issues = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        symbol = str(row.get("symbol") or "")
+        if not symbol:
+            continue
+        protection = str(row.get("protection_state") or "UNKNOWN").upper()
+        if protection == "UNPROTECTED":
+            ReconciliationIssue.objects.create(
+                run=run,
+                symbol=symbol,
+                code="UNPROTECTED_POSITION",
+                reconciliation_status="MISMATCH",
+                severity=ReconciliationIssue.Severity.CRITICAL,
+                expected={"protection_state": "PROTECTED"},
+                observed={"protection_state": protection},
+            )
+            RiskEvent.objects.create(
+                endpoint=endpoint,
+                code="UNPROTECTED_POSITION",
+                severity=RiskEvent.Severity.CRITICAL,
+                detail={"symbol": symbol, "snapshot_id": str(snapshot.snapshot_id)},
+                source="integration_reconciliation",
+            )
+            issues += 1
+        elif (
+            row.get("strategy_sl") not in (None, "")
+            and row.get("broker_verified_sl") in (None, "")
+        ):
+            ReconciliationIssue.objects.create(
+                run=run,
+                symbol=symbol,
+                code="BROKER_SL_UNVERIFIED",
+                reconciliation_status="UNVERIFIED",
+                severity=ReconciliationIssue.Severity.WARN,
+                expected={"broker_verified_sl": row.get("strategy_sl")},
+                observed={"broker_verified_sl": None},
+            )
+            issues += 1
+    if issues:
+        run.status = ReconciliationRun.Status.ISSUES
+        run.finished_at = timezone.now()
+        run.save(update_fields=["status", "finished_at"])
+    return run
+
+
+def _optional_dt(value: Any, field: str) -> datetime | None:
+    if value in (None, ""):
+        return None
+    return _parse_dt(value, field)
 
 
 @transaction.atomic

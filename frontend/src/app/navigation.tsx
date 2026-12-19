@@ -23,8 +23,8 @@ export const ADMIN_NAV: NavItem[] = [
   { to: "/admin/plans", label: "Subscription Plans", permission: "admin.plans.manage" },
   { to: "/admin/subscriptions", label: "Subscriptions", permission: "admin.subscriptions.manage" },
   { to: "/admin/audit", label: "Audit Logs", permission: "admin.audit.view" },
-  { to: "/admin/users", label: "User Management", permission: "admin.users.manage", planned: true },
-  { to: "/admin/roles", label: "Roles & Permissions", permission: "admin.roles.manage", planned: true },
+  { to: "/admin/users", label: "User Management", permission: "admin.users.manage" },
+  { to: "/admin/roles", label: "Roles & Permissions", permission: "admin.roles.manage" },
   { to: "/admin/monitoring", label: "System Monitoring", permission: "admin.users.manage", planned: true },
   { to: "/admin/settings", label: "Platform Settings", permission: "admin.settings.manage", planned: true },
 ];
@@ -44,6 +44,7 @@ export const TOP_NAV: NavGroup[] = [
     icon: "◆",
     children: [
       { to: "/live/st-monitor", label: "ST Live Monitor", tag: "LIVE", permission: "integration.view" },
+      { to: "/market", label: "Market Data", tag: "LIVE" },
       { to: "/live/st", label: "ST Daily Touch", tag: "LIVE" },
       { to: "/live/index-monitor", label: "Index Paper Monitor", tag: "PAPER", permission: "strategies.view" },
     ],
@@ -54,6 +55,7 @@ export const TOP_NAV: NavGroup[] = [
     children: [
       { to: "/trades", label: "Active Trades" },
       { to: "/paper-orders", label: "Paper Orders" },
+      { to: "/risk", label: "Risk Management" },
       { to: "/history", label: "Trade History" },
       { to: "/orders", label: "Live Orders", planned: true },
     ],

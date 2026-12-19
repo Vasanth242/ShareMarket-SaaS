@@ -54,3 +54,12 @@ export function getDailyLossStatus(): Promise<DailyLossStatus> {
 export function getRiskConfiguration(): Promise<RiskConfiguration> {
   return apiFetch<RiskConfiguration>("/api/v1/risk/configuration/");
 }
+
+export function updateRiskConfiguration(
+  payload: Partial<RiskConfiguration>,
+): Promise<RiskConfiguration> {
+  return apiFetch<RiskConfiguration>("/api/v1/risk/configuration/", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
