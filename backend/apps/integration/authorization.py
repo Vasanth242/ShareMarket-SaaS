@@ -102,7 +102,7 @@ def set_strategy_mode(
         notify_once(
             event_type="integration.execution_mode.changed",
             dedupe_key=f"{strategy.slug}:{previous}->{mode}:{int(timezone.now().timestamp())}",
-            title=f"Execution mode changed: {strategy.slug} → {mode}",
+            title=f"Execution mode changed: {strategy.slug} -> {mode}",
             severity="WARN",
             user=actor,
             metadata={"strategy": strategy.slug, "from": previous, "to": mode},
