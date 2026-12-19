@@ -19,8 +19,9 @@ The reviewed templates assume these exact paths:
 │   └── st_lock_snapshots/          # ST read-only snapshots
 └── .env                            # protected Django environment file
 
-/home/trader/Index-avg/
+/opt/index-avg/
 ├── .venv/bin/python                # isolated original-plugin runtime
+├── source/                         # read-only original Index-avg source
 ├── original_plugin/main.py         # actual PAPER runner entry point
 ├── paper_service/feed_main.py      # market-data-only feed entry point
 ├── config.json                     # sanitized PAPER configuration
@@ -73,6 +74,7 @@ CSRF_TRUSTED_ORIGINS=<https origins>
 INDEX_PAPER_OWNER_EMAIL=<owning PAPER operator email>
 INDEX_PAPER_TELEMETRY_DIR=<spool directory>
 INDEX_PAPER_NOTIFICATIONS_ENABLED=0
+ST_NOTIFICATIONS_ENABLED=0
 ```
 
 Additional Django settings that must be explicitly reviewed:
@@ -102,7 +104,12 @@ INDEX_AVG_RUNNER_CWD=<Index-avg source directory>
 INDEX_PAPER_FEED_SOCKET=<Unix socket path>
 INDEX_AVG_DETERMINISTIC_REPLAY=0
 INDEX_AVG_SHUTDOWN_TIMEOUT=10
+INDEX_AVG_MANAGED_BY_SYSTEMD=true
 ```
+
+`INDEX_AVG_MANAGED_BY_SYSTEMD=true` makes Django refuse direct `Popen`
+start/stop; systemd is the sole runner supervisor and fixed actions go through
+the restricted PAPER control agent.
 
 Feed service environment:
 
@@ -152,7 +159,8 @@ Reviewed under `ops/systemd/`:
 - `index-paper.service` now launches `python -m original_plugin.main` and binds to the feed unit with `BindsTo=index-paper-feed.service`.
 - `index-paper-feed.service` remains the market-data-only feed unit.
 - `sharemarket-control-paper.service` is the restricted PAPER control agent.
-- `sharemarket-notification-outbox.service` uses `config.settings.staging`.
+- `sharemarket-notification-outbox.service` uses `config.settings.staging`,
+  `User=sharemarket` and a protected `EnvironmentFile=/etc/sharemarket/sharemarket.env`.
 
 Templates are not installed. Verify on staging:
 
@@ -183,8 +191,9 @@ Recommended ownership and permissions, subject to the VPS audit:
 /home/trader/sharemarket-staging/app/backend trader:trader 0750
 /home/trader/sharemarket-staging/data        sharemarket:sharemarket 0750
 /home/trader/sharemarket-staging/data/logs   sharemarket:sharemarket 0750
-/home/trader/Index-avg                       trader:trader 0750
-/var/lib/index-paper                         indexpaper:indexpaper 0750
+/opt/index-avg                       root:root 0755 (source read-only to indexpaper)
+/opt/index-avg/.venv                 root:root 0755
+/var/lib/index-paper                 indexpaper:indexpaper 0750
 /var/lib/index-paper/telemetry               indexpaper:indexpaper 0750
 /run/index-paper                             indexpaper:indexpaper 0750
 /etc/index-paper/*.env                       indexpaper:indexpaper 0600

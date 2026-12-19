@@ -75,6 +75,16 @@ class RuntimeApiTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["status"], "BLOCKED")
 
+    @override_settings(INDEX_AVG_MANAGED_BY_SYSTEMD=True)
+    def test_systemd_managed_runtime_blocks_direct_popen_start(self):
+        response = self.client.post(
+            "/api/v1/index-paper/runtime/start/",
+            {"confirm": "START INDEX-AVG PAPER"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("systemd-managed", response.json()["error"])
+
     def test_manual_close_is_audited_pending_runtime_and_idempotent(self):
         now = timezone.now()
         apply_event(
