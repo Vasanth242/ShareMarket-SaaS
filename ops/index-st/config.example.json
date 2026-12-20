@@ -1,0 +1,41 @@
+{
+  "trading_mode": "PAPER",
+  "allow_live_orders": false,
+  "zerodha": {
+    "api_key": "CHANGE_ME_KITE_API_KEY",
+    "access_token_file": "/etc/index-st/access_token.json"
+  },
+  "telegram": {
+    "enabled": false,
+    "bot_token": "",
+    "chat_id": ""
+  },
+  "indices": {
+    "NIFTY": {
+      "enabled": true,
+      "spot_symbol": "NSE:NIFTY 50",
+      "option_exchange": "NFO",
+      "underlying_name": "NIFTY"
+    },
+    "BANKNIFTY": {
+      "enabled": true,
+      "spot_symbol": "NSE:NIFTY BANK",
+      "option_exchange": "NFO",
+      "underlying_name": "BANKNIFTY"
+    }
+  },
+  "strategy": {
+    "supertrend_period": 10,
+    "supertrend_multiplier": 3.0,
+    "max_quote_age_seconds": 15,
+    "entry_cutoff_time_ist": "15:15",
+    "forced_exit_time_ist": "15:25",
+    "lots_per_trade": 2
+  },
+  "runtime": {
+    "log_file": "/var/lib/index-st/logs/index-st.log",
+    "database_file": "/var/lib/index-st/data/trading.db",
+    "instrument_cache_file": "/var/lib/index-st/data/instruments.csv",
+    "telemetry_file": "/var/lib/index-st/telemetry/index-st-telemetry.jsonl"
+  }
+}

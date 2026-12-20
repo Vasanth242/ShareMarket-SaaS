@@ -223,12 +223,12 @@ export function DashboardPage() {
   }, [allOrders]);
 
   const stInstances = (instances.data ?? []).filter((item) => item.plugin_id === "st-daily-touch");
-  const indexInstances = (instances.data ?? []).filter((item) => item.plugin_id === "index-avg");
+  const indexInstances = (instances.data ?? []).filter((item) => item.plugin_id === "index-st-paper");
   const runningCount = (instances.data ?? []).filter((item) => item.status === "RUNNING").length;
 
-  const indexPositions = positions.filter((position) => position.strategy_slug === "index-avg");
+  const indexPositions = positions.filter((position) => position.strategy_slug === "index-st-paper");
   const indexRealized = closed
-    .filter((trade) => trade.strategy_slug === "index-avg")
+    .filter((trade) => trade.strategy_slug === "index-st-paper")
     .reduce((total, trade) => total + Number(trade.realized_pnl), 0);
 
   const activeSubscription = (subscriptions.data ?? []).find(
@@ -584,7 +584,7 @@ export function DashboardPage() {
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {indexInstances.length === 0 ? (
-                      <StatusChip status="UNKNOWN" label="No Index instance" />
+                      <StatusChip status="UNKNOWN" label="Index-ST runs in its own service" />
                     ) : (
                       indexInstances.map((instance) => (
                         <StatusChip
@@ -596,11 +596,11 @@ export function DashboardPage() {
                     )}
                   </div>
                   <p className="mt-3 text-[11px] leading-relaxed text-subtle">
-                    Simulated tick-driven paper strategy. Fills are synthetic and never represent a
-                    broker order.
+                    Index-ST PAPER runs in a separate service. Fills are simulated and never
+                    represent a broker order.
                   </p>
-                  <Link to="/live/index-monitor" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">
-                    Open PAPER monitor →
+                  <Link to="/live/index-st" className="mt-2 inline-block text-xs font-medium text-accent hover:underline">
+                    Open Index-ST monitor →
                   </Link>
                 </div>
               </Panel>

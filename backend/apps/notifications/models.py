@@ -23,6 +23,9 @@ class NotificationEvent(models.Model):
         related_name="notification_events",
     )
     event_type = models.CharField(max_length=100)
+    strategy_slug = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    strategy_name = models.CharField(max_length=100, blank=True, default="")
+    trading_mode = models.CharField(max_length=8, blank=True, default="", db_index=True)
     severity = models.CharField(
         max_length=16, choices=Severity.choices, default=Severity.INFO
     )

@@ -45,6 +45,9 @@ def enqueue_notification(
     payload: Optional[dict] = None,
     user=None,
     metadata: Optional[dict] = None,
+    strategy_slug: str = "",
+    strategy_name: str = "",
+    trading_mode: str = "",
 ) -> Tuple[NotificationOutbox, bool]:
     """Create the in-app event and outbox row in one transaction."""
     key = _key(channel=channel, event_type=event_type, dedupe_key=dedupe_key)
@@ -55,6 +58,9 @@ def enqueue_notification(
         event = NotificationEvent.objects.create(
             user=user if getattr(user, "is_authenticated", False) else None,
             event_type=str(event_type)[:100],
+            strategy_slug=str(strategy_slug or "")[:64],
+            strategy_name=str(strategy_name or "")[:100],
+            trading_mode=str(trading_mode or "")[:8],
             severity=str(severity),
             title=str(title)[:200],
             body=str(body or ""),

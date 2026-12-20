@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "apps.execution",
     "apps.strategy_st",
     "apps.strategy_index",
+    "apps.strategy_index_st",
     "apps.index_paper",
     "apps.portfolio",
     "apps.integration",
@@ -202,6 +203,21 @@ INDEX_PAPER_NOTIFICATIONS_ENABLED = get_bool(
     "INDEX_PAPER_NOTIFICATIONS_ENABLED", False
 )
 ST_NOTIFICATIONS_ENABLED = get_bool("ST_NOTIFICATIONS_ENABLED", False)
+ST_OWNER_EMAIL = get_str("ST_OWNER_EMAIL", "")
+LEGACY_INDEX_AVG_ENABLED = get_bool("LEGACY_INDEX_AVG_ENABLED", False)
+INDEX_ST_ENABLED = get_bool("INDEX_ST_ENABLED", True)
+INDEX_ST_TELEMETRY_DIR = get_str(
+    "INDEX_ST_TELEMETRY_DIR", "/var/lib/index-st/telemetry"
+)
+INDEX_ST_NOTIFICATIONS_ENABLED = get_bool(
+    "INDEX_ST_NOTIFICATIONS_ENABLED", False
+)
+INDEX_ST_OWNER_EMAIL = get_str("INDEX_ST_OWNER_EMAIL", "")
+INDEX_ST_SOURCE_DIR = get_str("INDEX_ST_SOURCE_DIR", "/opt/index-st")
+INDEX_ST_RUNTIME_DB = get_str(
+    "INDEX_ST_RUNTIME_DB", "/var/lib/index-st/data/trading.db"
+)
+INDEX_ST_CONFIG_FILE = get_str("INDEX_ST_CONFIG_FILE", "/etc/index-st/config.json")
 MARKETDATA_STATE_FILE = get_str(
     "MARKETDATA_STATE_FILE", "/var/lib/sharemarket-marketdata/latest.json"
 )

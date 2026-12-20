@@ -1,9 +1,12 @@
 # Multi-Strategy Trading SaaS Platform
 
-Production-oriented, multi-user, multi-strategy trading SaaS. **Phases 0–14D** are complete. Paper
-execution exists for ST and Index-avg; Phase 14C/D added the read-only live-integration schema,
-execution ledger and a read-only adapter. No broker connection, real order, or live trading is
-triggered by ShareMarket.
+Production-oriented, multi-user, multi-strategy trading SaaS. **Phases 0–14D** are complete and the
+current migration replaces Index-avg with **Index-ST PAPER** (`index-st-paper`). ShareMarket never
+places broker orders. ST Daily Touch executes LIVE in its own external service; ShareMarket monitors
+its telemetry read-only.
+
+See `docs/implementation/index_st_migration.md` for the replacement architecture, event bridge,
+legacy cleanup and rollback.
 
 ## Status
 - **Phase 0** — repository/environment discovery.
@@ -56,7 +59,8 @@ triggered by ShareMarket.
   `docs/development/phase_14d_st_adapter.md`.
 - **Next:** Phase 14E (read-only integration APIs) — awaiting approval.
 
-The application is **paper-only**: no broker connection, real orders, or live trading.
+ShareMarket is **PAPER-only** for strategies it owns: no broker order connection, real orders or
+live trading. The only LIVE execution path is ST Daily Touch in its existing external service.
 
 ## Layout
 ```

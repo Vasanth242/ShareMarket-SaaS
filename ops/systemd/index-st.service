@@ -1,0 +1,38 @@
+[Unit]
+Description=Index-ST PAPER strategy runtime (no live orders)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=index-st
+Group=index-st
+WorkingDirectory=/home/trader/sharemarket-staging/app/backend
+EnvironmentFile=/etc/index-st/index-st.env
+Environment=INDEX_ST_CONFIG_FILE=/etc/index-st/config.json
+Environment=PYTHONPATH=/home/trader/sharemarket-staging/app/backend
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/index-st/.venv/bin/python -m apps.strategy_index_st.runtime_source.main
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+KillMode=mixed
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryMax=320M
+CPUQuota=60%
+TasksMax=128
+ReadWritePaths=/var/lib/index-st
+ReadOnlyPaths=/etc/index-st
+
+[Install]
+WantedBy=multi-user.target

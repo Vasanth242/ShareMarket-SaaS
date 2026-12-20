@@ -22,8 +22,7 @@ import { AdminUsersPage } from "./features/admin/AdminUsersPage";
 import { AdminRolesPage } from "./features/admin/AdminRolesPage";
 import { StLivePage } from "./features/live/StLivePage";
 import { StMonitorPage } from "./features/live/StMonitorPage";
-import { IndexPaperPage } from "./features/live/IndexPaperPage";
-import { IndexPaperMonitorPage } from "./features/live/IndexPaperMonitorPage";
+import { IndexSTMonitorPage } from "./features/live/IndexSTMonitorPage";
 import { MarketDataPage } from "./features/live/MarketDataPage";
 import { RiskPage } from "./features/risk/RiskPage";
 import { PlannedPage } from "./features/common/PlannedPage";
@@ -49,13 +48,12 @@ export function App() {
               </RequirePermission>
             }
           />
-          <Route path="/live/index" element={<IndexPaperPage />} />
           <Route path="/market" element={<MarketDataPage />} />
           <Route
-            path="/live/index-monitor"
+            path="/live/index-st"
             element={
               <RequirePermission permission="strategies.view">
-                <IndexPaperMonitorPage />
+                <IndexSTMonitorPage />
               </RequirePermission>
             }
           />

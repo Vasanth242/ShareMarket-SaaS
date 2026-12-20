@@ -24,4 +24,8 @@ DATABASES = {  # noqa: F405
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
+# Legacy Index-avg adapters stay registered only for historical regression tests.
+# Production/staging defaults to False; their catalogue entries are unavailable.
+LEGACY_INDEX_AVG_ENABLED = True
+
 LOGGING = build_logging(LOG_DIR, debug=False, json_output=False)  # noqa: F405
