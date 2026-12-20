@@ -46,7 +46,7 @@ export const TOP_NAV: NavGroup[] = [
       { to: "/live/st-monitor", label: "ST Live Monitor", tag: "LIVE", permission: "integration.view" },
       { to: "/market", label: "Market Data", tag: "LIVE" },
       { to: "/live/st", label: "ST Daily Touch", tag: "LIVE" },
-      { to: "/live/index-monitor", label: "Index Paper Monitor", tag: "PAPER", permission: "strategies.view" },
+      { to: "/live/index-st", label: "Index-ST Monitor", tag: "PAPER", permission: "strategies.view" },
     ],
   },
   {
