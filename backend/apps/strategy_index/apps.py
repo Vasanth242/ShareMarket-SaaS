@@ -7,6 +7,10 @@ class StrategyIndexConfig(AppConfig):
     verbose_name = "Index-avg Strategy"
 
     def ready(self) -> None:
+        from django.conf import settings
+
+        if not getattr(settings, "LEGACY_INDEX_AVG_ENABLED", False):
+            return
         from .bootstrap import register_index_plugin
 
         register_index_plugin()

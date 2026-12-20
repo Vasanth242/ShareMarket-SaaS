@@ -1,4 +1,5 @@
 """URL configuration."""
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
@@ -19,11 +20,18 @@ urlpatterns = [
     path("api/v1/", include("apps.audit.urls")),
     path("api/v1/", include("apps.notifications.urls")),
     path("api/v1/", include("apps.strategy_st.urls")),
-    path("api/v1/", include("apps.strategy_index.urls")),
-    path("api/v1/", include("apps.index_paper.urls")),
+    path("api/v1/", include("apps.strategy_index_st.urls")),
     path("api/v1/", include("apps.portfolio.urls")),
     path("api/v1/", include("apps.integration.urls")),
 ]
+
+if getattr(settings, "LEGACY_INDEX_AVG_ENABLED", False):
+    # Historical test/rollback surface only. Production/staging does not expose
+    # the retired Index-avg APIs.
+    urlpatterns += [
+        path("api/v1/", include("apps.strategy_index.urls")),
+        path("api/v1/", include("apps.index_paper.urls")),
+    ]
 
 handler404 = "apps.core.exceptions.not_found"
 handler500 = "apps.core.exceptions.server_error"
