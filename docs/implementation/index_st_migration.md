@@ -81,17 +81,31 @@ matching the source event names; no field is fabricated.
 
 1. Back up the staging database and ST database.
 2. Create `index-st` OS user/group and `/var/lib/index-st/{data,logs,telemetry}`.
-3. Install a separate runtime venv with `backend/requirements-index-st.txt`.
-4. Place the config at `/etc/index-st/config.json` (`0640 root:index-st`) and the
+3. Install the isolated runtime package at `/opt/index-st/backend`; this is the
+   service `WorkingDirectory` and `PYTHONPATH`. Copy only the runtime package
+   (`apps/__init__.py` and `apps/strategy_index_st/`); never copy Django `.env`.
+4. Install a separate runtime venv at `/opt/index-st/.venv` with
+   `backend/requirements-index-st.txt`.
+5. Place the config at `/etc/index-st/config.json` (`0640 root:index-st`) and the
    ST-owned token snapshot at `/etc/index-st/access_token.json`
    (`0440 root:index-st`; never copy the ST live file).
-5. Install `index-st.service` and `index-st-telemetry-ingest.{service,timer}`.
-6. Apply additive migrations on a database copy first:
+6. Install `index-st.service` and `index-st-telemetry-ingest.{service,timer}`.
+   The runtime unit uses `ProtectHome=true`, `ProtectSystem=strict`,
+   `UMask=0027`, read-only `/etc/index-st`, and writable
+   `/var/lib/index-st` only. The ingestion unit writes only the Django data
+   directory `/home/trader/sharemarket-staging/data` and
+   `/var/lib/index-st/telemetry`; it must not write to
+   `/home/trader/sharemarket-staging/backend/data`.
+7. Confirm the `index-st` identity cannot traverse `/home/trader` or read the
+   Django `.env`; the runtime must only read `/opt/index-st`, `/etc/index-st`
+   and write `/var/lib/index-st`. The ingestion service runs as the existing
+   Django identity (`trader`) and reads the approved telemetry path.
+8. Apply additive migrations on a database copy first:
    `notifications.0004...`, `strategy_index_st.0001`, `strategy_index_st.0002`.
-7. Set `INDEX_ST_OWNER_EMAIL` and `ST_OWNER_EMAIL`; leave
+9. Set `INDEX_ST_OWNER_EMAIL` and `ST_OWNER_EMAIL`; leave
    `TELEGRAM_NOTIFICATIONS_ENABLED=false`.
-8. Start the PAPER runtime and telemetry timer during a market session, verify
-   new notifications, then remove the old Index-avg units only after approval.
+10. Start the PAPER runtime and telemetry timer during a market session, verify
+    new notifications, then remove the old Index-avg units only after approval.
 
 ## Rollback
 
@@ -144,3 +158,20 @@ matching the source event names; no field is fabricated.
   rollback; they are not registered or exposed when `LEGACY_INDEX_AVG_ENABLED`
   is false.
 - A production backup/restore test is still required before migration.
+- `systemd-analyze verify` was not available on the Windows workstation (no
+  WSL or container runtime); the unit files passed an INI/directive path and
+  sandbox assertion check, but Linux `systemd-analyze verify` remains required
+  before installation.
+
+## Template correction verification
+
+- `index-st.service` uses `WorkingDirectory=/opt/index-st/backend`,
+  `PYTHONPATH=/opt/index-st/backend`, `ProtectHome=true`, and `UMask=0027`.
+- The runtime identity reads only `/opt/index-st`, `/etc/index-st` and writes
+  `/var/lib/index-st`; it cannot read the Django `.env`.
+- `index-st-telemetry-ingest.service` writes only
+  `/home/trader/sharemarket-staging/data` and `/var/lib/index-st/telemetry`;
+  the incorrect `/home/trader/sharemarket-staging/backend/data` path was
+  removed.
+- Backend suite: **676 tests OK**; migration drift: **none**; frontend
+  typecheck/build passed; `git diff --check` passed.

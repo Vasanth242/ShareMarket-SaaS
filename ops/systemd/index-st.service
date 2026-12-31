@@ -7,21 +7,22 @@ Wants=network-online.target
 Type=simple
 User=index-st
 Group=index-st
-WorkingDirectory=/home/trader/sharemarket-staging/app/backend
+WorkingDirectory=/opt/index-st/backend
 EnvironmentFile=/etc/index-st/index-st.env
 Environment=INDEX_ST_CONFIG_FILE=/etc/index-st/config.json
-Environment=PYTHONPATH=/home/trader/sharemarket-staging/app/backend
+Environment=PYTHONPATH=/opt/index-st/backend
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/index-st/.venv/bin/python -m apps.strategy_index_st.runtime_source.main
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=20
 KillMode=mixed
+UMask=0027
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
 ProtectSystem=strict
-ProtectHome=read-only
+ProtectHome=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
