@@ -9,6 +9,9 @@ class NotificationEventSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "event_type",
+            "strategy_slug",
+            "strategy_name",
+            "trading_mode",
             "severity",
             "title",
             "body",

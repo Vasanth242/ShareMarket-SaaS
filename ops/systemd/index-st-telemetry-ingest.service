@@ -1,0 +1,22 @@
+[Unit]
+Description=Ingest Index-ST PAPER telemetry into ShareMarket notifications
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=trader
+Group=trader
+WorkingDirectory=/home/trader/sharemarket-staging/app/backend
+EnvironmentFile=/home/trader/sharemarket-staging/app/backend/.env
+ExecStart=/home/trader/sharemarket-staging/.venv/bin/python manage.py ingest_index_st_telemetry
+Nice=10
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/home/trader/sharemarket-staging/data /var/lib/index-st/telemetry

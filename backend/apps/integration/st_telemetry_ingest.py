@@ -260,6 +260,18 @@ def _build_snapshot(
     )
 
 
+def _configured_owner():
+    email = str(getattr(settings, "ST_OWNER_EMAIL", "") or "").strip()
+    if not email:
+        return None
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    return User.objects.filter(email__iexact=email).first() or User.objects.filter(
+        username__iexact=email
+    ).first()
+
+
 def _enqueue_st_notification(event: STEvent, raw: Dict[str, Any]) -> None:
     if not getattr(settings, "ST_NOTIFICATIONS_ENABLED", False):
         return
@@ -268,15 +280,29 @@ def _enqueue_st_notification(event: STEvent, raw: Dict[str, Any]) -> None:
     event_type = event.event_type
     if event_type not in _ST_NOTIFICATION_EVENTS:
         return
+    owner = _configured_owner()
+    if owner is None:
+        # Never broadcast a private trading notification to every user.
+        return
     payload = raw.get("payload")
     body = ""
     if isinstance(payload, dict):
         body = str(payload.get("message") or payload.get("reason") or "")
     body = body or event.symbol or event_type
+    metadata = {
+        "event_id": event.event_id,
+        "strategy_slug": "st-daily-touch",
+        "strategy_name": "ST Daily Touch",
+        "trading_mode": "LIVE",
+        "symbol": event.symbol,
+        "side": event.side,
+        "status": event.status,
+        "broker_order_id": event.broker_order_id,
+    }
     transaction.on_commit(
         lambda: enqueue_notification(
             event_type=f"st.{event_type.lower()}",
-            title=f"ST Daily Touch: {event_type.replace('_', ' ').title()}",
+            title=f"ST Daily Touch LIVE: {event_type.replace('_', ' ').title()}",
             body=body[:1000],
             severity=(
                 "ERROR" if event_type in _ST_ERROR_EVENTS
@@ -285,6 +311,11 @@ def _enqueue_st_notification(event: STEvent, raw: Dict[str, Any]) -> None:
             ),
             dedupe_key=f"st:{event.event_id}",
             payload={"event_id": event.event_id, "symbol": event.symbol},
+            user=owner,
+            metadata=metadata,
+            strategy_slug="st-daily-touch",
+            strategy_name="ST Daily Touch",
+            trading_mode="LIVE",
         )
     )
 

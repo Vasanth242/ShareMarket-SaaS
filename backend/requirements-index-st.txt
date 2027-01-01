@@ -1,0 +1,6 @@
+# Optional Index-ST PAPER runtime dependencies.
+# Install into a separate venv, never into the Django web-process venv.
+pandas==3.1.2
+numpy==2.5.5
+kiteconnect>=4.2,<6
+requests>=2.31,<3

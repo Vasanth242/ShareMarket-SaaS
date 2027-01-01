@@ -1,5 +1,9 @@
 # v5 local implementation status — 12 December 2026
 
+> **SUPERSEDED (20 December 2026):** the active strategy is now **Index-ST PAPER**
+> (`index-st-paper`). Index-avg is retained only as historical/legacy code and is
+> disabled by default. See `docs/implementation/index_st_migration.md`.
+
 This is a factual status report for the local Windows workspace. Nothing was deployed, installed on the VPS, committed or enabled against production.
 
 **Deployment readiness classification:** **READY FOR LINUX STAGING**

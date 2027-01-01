@@ -19,6 +19,11 @@ class IndexTestCase(Phase8TestCase):
                 "is_available": True,
             },
         )
+        # Legacy adapters are test-only after the Index-ST migration. The
+        # production catalogue migration marks this strategy unavailable.
+        if not self.index_strategy.is_available:
+            self.index_strategy.is_available = True
+            self.index_strategy.save(update_fields=["is_available", "updated_at"])
         plan = SubscriptionPlan.objects.create(
             slug="index-plan",
             name="Index Plan",

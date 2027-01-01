@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Badge,
   Banner,
@@ -17,51 +17,84 @@ import {
 } from "../../components/ui";
 import { useAsync } from "../../hooks/useAsync";
 import { useToast } from "../../components/ui";
-import { listNotifications, markNotificationRead } from "../../services/notifications";
+import {
+  listNotificationPage,
+  markNotificationRead,
+  unreadNotificationCount,
+} from "../../services/notifications";
 import { formatDateTime, relativeAge } from "../../lib/format";
 
 const PAGE_SIZE = 25;
 
 export function NotificationsPage() {
-  const notifications = useAsync(useCallback(() => listNotifications(), []));
   const toast = useToast();
   const [severity, setSeverity] = useState("all");
+  const [strategy, setStrategy] = useState("all");
+  const [mode, setMode] = useState("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
+  const [unread, setUnread] = useState(0);
 
-  const all = notifications.data ?? [];
-
-  const filtered = useMemo(() => {
-    let items = all;
-    if (severity !== "all") items = items.filter((item) => item.severity === severity);
-    if (unreadOnly) items = items.filter((item) => !item.is_read);
-    return items;
-  }, [all, severity, unreadOnly]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  const unread = all.filter((item) => !item.is_read).length;
-  const severities = useMemo(
-    () => Array.from(new Set(all.map((item) => item.severity))).sort(),
-    [all]
+  const notifications = useAsync(
+    useCallback(
+      () =>
+        listNotificationPage(
+          {
+            strategy: strategy === "all" ? undefined : strategy,
+            mode: mode === "all" ? undefined : mode,
+            severity: severity === "all" ? undefined : severity,
+            unread: unreadOnly,
+          },
+          page,
+          PAGE_SIZE
+        ),
+      [mode, page, severity, strategy, unreadOnly]
+    )
   );
+
+  const refreshUnread = useCallback(async () => {
+    try {
+      const result = await unreadNotificationCount();
+      setUnread(result.count);
+    } catch {
+      setUnread(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshUnread();
+    const timer = window.setInterval(() => {
+      void notifications.reload();
+      void refreshUnread();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [notifications.reload, refreshUnread]);
+
+  const data = notifications.data;
+  const rows = data?.results ?? [];
+  const total = data?.count ?? 0;
 
   async function onRead(id: string) {
     try {
       await markNotificationRead(id);
-      await notifications.reload();
+      await Promise.all([notifications.reload(), refreshUnread()]);
     } catch {
       toast.error("Could not mark the notification as read.");
     }
   }
 
+  function resetPage<T>(setter: (value: T) => void) {
+    return (value: T) => {
+      setter(value);
+      setPage(1);
+    };
+  }
+
   return (
     <div>
       <PageHeader
-        title="Notifications"
-        subtitle="In-app activity for your account. External providers are not enabled."
+        title="Notification centre"
+        subtitle="Index-ST PAPER and ST Daily Touch LIVE events in one place."
         meta={
           <Badge tone={unread > 0 ? "warn" : "neutral"} dot={false}>
             {unread} unread
@@ -70,17 +103,15 @@ export function NotificationsPage() {
       />
 
       <Banner tone="info">
-        Notifications are stored in the platform database. No email or Telegram delivery is
-        attempted from this application.
+        Index-ST is PAPER only. ST Daily Touch executes LIVE in its own service and is
+        read-only here. Telegram delivery remains disabled for this verification phase.
       </Banner>
 
       <div className="mt-4">
         <Panel title="Activity" flush>
           <TableToolbar>
-            <span className="text-xs text-muted">
-              {filtered.length} of {all.length}
-            </span>
-            <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">{total} matching</span>
+            <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1.5 text-xs text-muted">
                 <input
                   type="checkbox"
@@ -93,39 +124,53 @@ export function NotificationsPage() {
                 />
                 Unread only
               </label>
-              {severities.length > 1 && (
-                <Select
-                  aria-label="Filter by severity"
-                  value={severity}
-                  onChange={(event) => {
-                    setSeverity(event.target.value);
-                    setPage(1);
-                  }}
-                  className="w-36"
-                >
-                  <option value="all">All severities</option>
-                  {severities.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </Select>
-              )}
+              <Select
+                aria-label="Filter by strategy"
+                value={strategy}
+                onChange={(event) => resetPage(setStrategy)(event.target.value)}
+                className="w-44"
+              >
+                <option value="all">All strategies</option>
+                <option value="index-st-paper">Index-ST (PAPER)</option>
+                <option value="st-daily-touch">ST Daily Touch (LIVE)</option>
+              </Select>
+              <Select
+                aria-label="Filter by trading mode"
+                value={mode}
+                onChange={(event) => resetPage(setMode)(event.target.value)}
+                className="w-32"
+              >
+                <option value="all">All modes</option>
+                <option value="PAPER">PAPER</option>
+                <option value="LIVE">LIVE</option>
+              </Select>
+              <Select
+                aria-label="Filter by severity"
+                value={severity}
+                onChange={(event) => resetPage(setSeverity)(event.target.value)}
+                className="w-36"
+              >
+                <option value="all">All severities</option>
+                <option value="INFO">INFO</option>
+                <option value="SUCCESS">SUCCESS</option>
+                <option value="WARN">WARN</option>
+                <option value="ERROR">ERROR</option>
+              </Select>
             </div>
           </TableToolbar>
 
-          {notifications.loading ? (
+          {notifications.loading && !data ? (
             <div className="p-4"><LoadingRows rows={5} /></div>
           ) : notifications.error ? (
             <div className="p-4">
               <ErrorState error={notifications.error} onRetry={notifications.reload} />
             </div>
-          ) : pageRows.length === 0 ? (
+          ) : rows.length === 0 ? (
             <div className="p-4">
               <EmptyState
-                title={all.length === 0 ? "No notifications" : "No matching notifications"}
+                title={total === 0 ? "No notifications" : "No matching notifications"}
                 hint={
-                  all.length === 0
+                  total === 0
                     ? "Activity appears here as strategies and instances run."
                     : "Adjust the filters to see more."
                 }
@@ -136,16 +181,26 @@ export function NotificationsPage() {
               <Table caption="Notifications">
                 <thead>
                   <tr>
+                    <Th>Strategy</Th>
                     <Th>Severity</Th>
                     <Th>Notification</Th>
-                    <Th>Type</Th>
                     <Th>When</Th>
                     <Th align="right">Action</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pageRows.map((item) => (
+                  {rows.map((item) => (
                     <tr key={item.id}>
+                      <Td>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-text">
+                            {item.strategy_name || "Platform"}
+                          </span>
+                          <span className="text-[10px] uppercase tracking-wide text-subtle">
+                            {item.trading_mode || "SYSTEM"}
+                          </span>
+                        </div>
+                      </Td>
                       <Td><Badge tone={severityTone(item.severity)}>{item.severity}</Badge></Td>
                       <Td>
                         <div className={item.is_read ? "text-muted" : "font-medium text-text"}>
@@ -153,15 +208,15 @@ export function NotificationsPage() {
                         </div>
                         {item.body && (
                           <div
-                            className="mt-0.5 max-w-[20rem] truncate text-xs text-subtle"
+                            className="mt-0.5 max-w-[24rem] whitespace-pre-line break-words text-xs text-subtle"
                             title={item.body}
                           >
-                            {item.body}
+                            {item.body.length > 240 ? `${item.body.slice(0, 240)}…` : item.body}
                           </div>
                         )}
+                        <div className="mt-1 text-[10px] text-subtle">{item.event_type}</div>
                       </Td>
-                      <Td className="text-xs text-muted">{item.event_type}</Td>
-                      <Td className="text-xs text-muted" title={formatDateTime(item.created_at)}>
+                      <Td className="whitespace-nowrap text-xs text-muted" title={formatDateTime(item.created_at)}>
                         {relativeAge(item.created_at)}
                       </Td>
                       <Td align="right">
@@ -178,9 +233,9 @@ export function NotificationsPage() {
                 </tbody>
               </Table>
               <Pagination
-                page={currentPage}
+                page={page}
                 pageSize={PAGE_SIZE}
-                total={filtered.length}
+                total={total}
                 onPageChange={setPage}
               />
             </>

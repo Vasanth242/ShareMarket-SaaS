@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Index-ST telemetry ingestion every 30 seconds
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=index-st-telemetry-ingest.service
+
+[Install]
+WantedBy=timers.target

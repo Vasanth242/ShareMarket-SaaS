@@ -9,7 +9,7 @@ import {
 import { ADMIN_NAV, TOP_NAV, type NavGroup, type NavItem } from "../app/navigation";
 import { useAuth } from "../auth/AuthContext";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
-import { listNotifications } from "../services/notifications";
+import { unreadNotificationCount } from "../services/notifications";
 
 function initials(value: string): string {
   const parts = value.trim().split(/\s+/).filter(Boolean);
@@ -121,8 +121,8 @@ export function AppShell() {
 
   const loadUnread = useCallback(async () => {
     try {
-      const items = await listNotifications();
-      setUnread(items.filter((item) => !item.is_read).length);
+      const result = await unreadNotificationCount();
+      setUnread(result.count);
     } catch {
       setUnread(0);
     }
@@ -130,6 +130,8 @@ export function AppShell() {
 
   useEffect(() => {
     void loadUnread();
+    const timer = window.setInterval(() => void loadUnread(), 20_000);
+    return () => window.clearInterval(timer);
   }, [loadUnread]);
 
   return (

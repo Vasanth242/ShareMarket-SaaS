@@ -7,6 +7,10 @@ class IndexPaperConfig(AppConfig):
     verbose_name = "Index-avg paper monitoring"
 
     def ready(self) -> None:
+        from django.conf import settings
+
+        if not getattr(settings, "LEGACY_INDEX_AVG_ENABLED", False):
+            return
         from apps.plugins.context import build_context
         from apps.plugins.registry import get_registry
 

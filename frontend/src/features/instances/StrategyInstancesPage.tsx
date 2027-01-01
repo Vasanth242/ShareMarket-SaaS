@@ -93,7 +93,7 @@ export function StrategyInstancesPage() {
   const pluginStrategies = (catalogue.data ?? []).filter((entry) => entry.plugin);
   const allInstances = instances.data ?? [];
   const runningIndex = allInstances.filter(
-    (item) => item.plugin_id === "index-avg" && item.status === "RUNNING"
+    (item) => item.plugin_id === "index-st-paper" && item.status === "RUNNING"
   );
   const selectedReplayId = replayInstanceId || (runningIndex[0]?.id ?? "");
 
