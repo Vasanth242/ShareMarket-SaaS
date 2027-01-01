@@ -1,0 +1,12 @@
+[Unit]
+Description=Start ST V3 at 09:10 India time on weekdays
+
+[Timer]
+OnBootSec=2min
+OnCalendar=Mon..Fri *-*-* 03:40:00 UTC
+AccuracySec=1s
+Persistent=true
+Unit=st-v34.service
+
+[Install]
+WantedBy=timers.target

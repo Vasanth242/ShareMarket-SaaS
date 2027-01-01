@@ -1,0 +1,27 @@
+[Unit]
+Description=ST V3 paper only - market data and simulation
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+StartLimitIntervalSec=600
+StartLimitBurst=12
+
+[Service]
+Type=simple
+User=stpaper
+Group=stpaper
+WorkingDirectory=/opt/st-v34
+EnvironmentFile=/etc/st-v34/kite.env
+Environment=TZ=Asia/Kolkata
+ExecStart=/opt/st-v34/.venv/bin/python -B -u -m V3.run --paper
+Restart=on-failure
+RestartPreventExitStatus=77
+RestartSec=60
+TimeoutStopSec=30
+UMask=0077
+StateDirectory=st-v34
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+LimitCORE=0

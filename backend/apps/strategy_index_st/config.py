@@ -3,7 +3,8 @@ from __future__ import annotations
 
 PLUGIN_ID = "index-st-paper"
 STRATEGY_SLUG = "index-st-paper"
-STRATEGY_NAME = "Index-ST"
+STRATEGY_NAME = "Index-ST V3.4"
+RUNTIME_VERSION = "V3.4"
 
 DEFAULT_CONFIG = {
     "trading_mode": "PAPER",

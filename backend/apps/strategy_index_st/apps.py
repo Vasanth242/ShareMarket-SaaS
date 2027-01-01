@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class StrategyIndexSTConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.strategy_index_st"
-    verbose_name = "Index-ST PAPER"
+    verbose_name = "Index-ST V3.4 PAPER"
 
     def ready(self) -> None:
         from apps.plugins.context import build_context

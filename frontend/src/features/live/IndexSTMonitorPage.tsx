@@ -20,14 +20,14 @@ export function IndexSTMonitorPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Index-ST Monitor"
-        subtitle="PAPER-only multi-index Supertrend strategy. No broker order capability."
+        title="Index-ST V3.4 Monitor"
+        subtitle="Independent PAPER-only M11 multi-index Supertrend runtime. No broker order capability."
         meta={<Badge tone="info" dot={false}>PAPER</Badge>}
       />
 
       <Banner tone="info">
-        The strategy runs in its own service. This page reads durable telemetry and never
-        starts or controls the runner.
+        The V3.4 runtime owns its SQLite journal. ShareMarket reads that journal in read-only
+        mode and never starts, controls or writes to the runner.
       </Banner>
 
       {status.loading ? (
@@ -38,8 +38,33 @@ export function IndexSTMonitorPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Panel title="Runtime integration">
             <dl className="space-y-2 text-sm">
-              <Row label="Strategy" value={`${data.strategy} · ${data.mode}`} />
+              <Row label="Strategy" value={`${data.strategy} · ${data.version} · ${data.mode}`} />
               <Row label="Enabled" value={data.enabled ? "Yes" : "No"} />
+              <Row
+                label="Runtime database"
+                value={
+                  data.runtime_database.available
+                    ? `Available (${data.runtime_database.wal_mode || "unknown journal"})`
+                    : `Unavailable${data.runtime_database.error ? `: ${data.runtime_database.error}` : ""}`
+                }
+              />
+              <Row label="Runtime health" value={data.runtime_health} />
+              <Row
+                label="Last event"
+                value={data.last_event_time ? formatDateTime(data.last_event_time) : "None"}
+              />
+              <Row
+                label="Open positions / pending setups"
+                value={`${data.open_position_count} / ${data.pending_setup_count}`}
+              />
+              <Row
+                label="Today closed trades"
+                value={String(data.today_closed_trades)}
+              />
+              <Row
+                label="Today estimated net P&L"
+                value={data.today_estimated_net_pnl.toFixed(2)}
+              />
               <Row
                 label="Notification owner"
                 value={data.owner_configured ? "Configured" : "Missing (fail closed)"}
@@ -48,7 +73,6 @@ export function IndexSTMonitorPage() {
                 label="Notifications"
                 value={data.notifications_enabled ? "Enabled" : "Disabled"}
               />
-              <Row label="Spool" value={data.spool || "Not configured"} />
             </dl>
           </Panel>
 

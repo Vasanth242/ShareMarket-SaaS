@@ -5,8 +5,10 @@ current migration replaces Index-avg with **Index-ST PAPER** (`index-st-paper`).
 places broker orders. ST Daily Touch executes LIVE in its own external service; ShareMarket monitors
 its telemetry read-only.
 
-See `docs/implementation/index_st_migration.md` for the replacement architecture, event bridge,
-legacy cleanup and rollback.
+See `docs/implementation/index_st_v34_monitoring.md` for the current standalone
+Index-ST V3.4 read-only journal integration, and
+`docs/implementation/index_st_migration.md` for the replacement architecture,
+event bridge, legacy cleanup and rollback.
 
 ## Status
 - **Phase 0** — repository/environment discovery.

@@ -3,11 +3,31 @@ import { apiFetch } from "../api/client";
 export interface IndexSTStatus {
   enabled: boolean;
   strategy: string;
+  version: string;
   mode: string;
   owner_configured: boolean;
   notifications_enabled: boolean;
+  runtime_database: {
+    available: boolean;
+    read_only: boolean;
+    wal_mode: string | null;
+    error: string | null;
+  };
+  runtime_health: string;
+  last_event_time: string | null;
+  last_feed_health: {
+    day: string;
+    timestamp: string;
+    token: number;
+    status: string;
+  } | null;
+  open_position_count: number;
+  pending_setup_count: number;
+  today_closed_trades: number;
+  today_estimated_net_pnl: number;
   spool: string;
   ingestion: {
+    source: string;
     file_name: string;
     offset: number;
     file_size: number;

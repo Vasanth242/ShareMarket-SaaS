@@ -214,9 +214,12 @@ INDEX_ST_NOTIFICATIONS_ENABLED = get_bool(
 )
 INDEX_ST_OWNER_EMAIL = get_str("INDEX_ST_OWNER_EMAIL", "")
 INDEX_ST_SOURCE_DIR = get_str("INDEX_ST_SOURCE_DIR", "/opt/index-st")
+INDEX_ST_RUNTIME_VERSION = get_str("INDEX_ST_RUNTIME_VERSION", "V3.4")
 INDEX_ST_RUNTIME_DB = get_str(
-    "INDEX_ST_RUNTIME_DB", "/var/lib/index-st/data/trading.db"
+    "INDEX_ST_RUNTIME_DB", "/var/lib/st-v34/v34.sqlite3"
 )
+INDEX_ST_RUNTIME_READ_LIMIT = get_int("INDEX_ST_RUNTIME_READ_LIMIT", 200)
+INDEX_ST_RUNTIME_HEALTH_LIMIT = get_int("INDEX_ST_RUNTIME_HEALTH_LIMIT", 50)
 INDEX_ST_CONFIG_FILE = get_str("INDEX_ST_CONFIG_FILE", "/etc/index-st/config.json")
 MARKETDATA_STATE_FILE = get_str(
     "MARKETDATA_STATE_FILE", "/var/lib/sharemarket-marketdata/latest.json"

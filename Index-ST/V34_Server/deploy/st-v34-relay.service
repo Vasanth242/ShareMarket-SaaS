@@ -1,0 +1,25 @@
+[Unit]
+Description=ST V3 paper Telegram outbox only
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=stpaper
+Group=stpaper
+WorkingDirectory=/opt/st-v34
+EnvironmentFile=/etc/st-v34/telegram.env
+Environment=TZ=Asia/Kolkata
+ExecStart=/opt/st-v34/.venv/bin/python -B -u -m V3.relay --send-paper-alerts
+Restart=on-failure
+RestartSec=20
+StateDirectory=st-v34
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

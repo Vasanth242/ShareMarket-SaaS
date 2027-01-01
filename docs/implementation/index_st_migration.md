@@ -3,6 +3,12 @@
 Status: **LOCAL RELEASE CANDIDATE / NOT DEPLOYED**
 Date: 2026-12-20
 
+> **V3.4 update:** the authoritative standalone runtime is now
+> `Index-ST/V34_Server/`. ShareMarket's V3.4 read-only journal adapter,
+> ingestion command, API and plugin metadata are documented in
+> [index_st_v34_monitoring.md](./index_st_v34_monitoring.md). This older
+> document remains for the original adapter history and platform boundaries.
+
 ## Architecture
 
 - **Index-ST PAPER** is the replacement strategy, registered as plugin

@@ -39,6 +39,19 @@ _EVENT_TYPES = {
     "SIGNAL": "SIGNAL",
     "BREAKOUT_TRIGGER": "BREAKOUT",
     "ENTRY": "ENTRY",
+    "BUY": "ENTRY",
+    "MARK": "SIGNAL",
+    "SETUP": "SIGNAL",
+    "REPLACED": "SIGNAL",
+    "EXTEND": "SIGNAL",
+    "READY": "SIGNAL",
+    "TRAIL": "TRAIL",
+    "WAIT": "EXIT_PENDING",
+    "GAP": "GAP",
+    "RESTORED": "RESTORED",
+    "CLOSE": "TRADE_CLOSED",
+    "CANCEL": "SETUP_CANCELLED",
+    "RETRY_ELIGIBLE": "RETRY_ELIGIBLE",
     "TARGET_1": "TARGET_1",
     "TARGET_2": "TARGET_2",
     "TARGET_3": "TARGET_3",
@@ -64,6 +77,8 @@ _WARN_EVENTS = {
     "RECOVERY_WARNING",
     "EXIT_PENDING",
     "SETUP_CANCELLED",
+    "GAP",
+    "WAIT",
 }
 _SUCCESS_EVENTS = {
     "ENTRY",
@@ -71,6 +86,7 @@ _SUCCESS_EVENTS = {
     "TARGET_2",
     "TARGET_3",
     "TRADE_CLOSED",
+    "RESTORED",
 }
 
 
@@ -185,6 +201,100 @@ def apply_event(raw: Dict[str, Any], owner=None) -> bool:
                     severity=_severity(event_type),
                     dedupe_key=f"indexst:{event.event_id}",
                     payload={"event_id": event.event_id, "index_name": index_name},
+                    user=owner,
+                    metadata=metadata,
+                    strategy_slug="index-st-paper",
+                    strategy_name="Index-ST",
+                    trading_mode="PAPER",
+                )
+            )
+    return True
+
+
+def ingest_v34_event(raw: Dict[str, Any], owner=None) -> bool:
+    """Import one read-only V3.4 M11 event into the existing IndexSTEvent store.
+
+    The deterministic id is ``v34:<day>:<seq>``. The original V3.4 payload is
+    retained, with source metadata under ``_v34``. Notifications remain gated by
+    ``INDEX_ST_NOTIFICATIONS_ENABLED``.
+    """
+    day = str(raw.get("day") or "").strip()
+    seq = raw.get("seq")
+    if not day or seq is None:
+        raise ValueError("V3.4 event requires day and seq")
+    event_id = f"v34:{day}:{seq}"[:64]
+    if IndexSTEvent.objects.filter(event_id=event_id).exists():
+        return False
+    source_kind = str(raw.get("kind") or "").strip().upper()
+    event_type = str(raw.get("event_type") or "").strip().upper()
+    if not event_type:
+        event_type = _normalise(source_kind)
+    stamp = _timestamp(raw.get("timestamp_utc") or raw.get("timestamp"))
+    try:
+        trading_date = date.fromisoformat(day[:10])
+    except ValueError:
+        trading_date = stamp.date()
+    original_payload = raw.get("payload")
+    if not isinstance(original_payload, dict):
+        raise ValueError("V3.4 payload must be a JSON object")
+    payload = dict(original_payload)
+    name = str(raw.get("name") or "")[:64]
+    symbol = str(original_payload.get("symbol") or "")
+    message = str(
+        original_payload.get("msg")
+        or original_payload.get("message")
+        or f"{source_kind} {name} {symbol}".strip()
+    )
+    owner = owner if owner is not None else _configured_owner()
+    if getattr(settings, "INDEX_ST_NOTIFICATIONS_ENABLED", False) and owner is None:
+        raise IndexSTOwnerMissing(
+            "INDEX_ST_OWNER_EMAIL is not configured or does not match a user"
+        )
+
+    with transaction.atomic():
+        event = IndexSTEvent.objects.create(
+            owner=owner,
+            event_id=event_id,
+            event_type=event_type[:64],
+            index_name=name,
+            trade_id=str(original_payload.get("trade_id") or "")[:120],
+            timestamp_utc=stamp,
+            trading_date=trading_date,
+            message=message,
+            payload=payload,
+        )
+        if getattr(settings, "INDEX_ST_NOTIFICATIONS_ENABLED", False):
+            from apps.notifications.outbox import enqueue_notification
+
+            metadata = {
+                "event_id": event.event_id,
+                "strategy_slug": "index-st-paper",
+                "strategy_name": "Index-ST",
+                "trading_mode": "PAPER",
+                "runtime_version": "V3.4",
+                "source": "v34",
+                "day": day,
+                "seq": seq,
+                "index_name": name,
+                "model": str(raw.get("model") or ""),
+                "kind": source_kind,
+                "symbol": symbol,
+            }
+            transaction.on_commit(
+                lambda: enqueue_notification(
+                    event_type=f"index_st.{event_type.lower()}",
+                    title=(
+                        f"Index-ST V3.4 PAPER: "
+                        f"{event_type.replace('_', ' ').title()}"
+                    ),
+                    body=message[:1000] or name or event_type,
+                    severity=_severity(event_type),
+                    dedupe_key=f"indexst:{event.event_id}",
+                    payload={
+                        "event_id": event.event_id,
+                        "index_name": name,
+                        "symbol": symbol,
+                    },
                     user=owner,
                     metadata=metadata,
                     strategy_slug="index-st-paper",
